@@ -102,49 +102,54 @@ deploy_with_ip() {
   printf -v command 'bash -s -- %q %q %q %q %q' "$REMOTE_DIR" "$release" "$SKIP_BACKUP" "${BUILD_SERVICES[*]}" "${UP_SERVICES[*]}"
   ssh "${ssh_opts[@]}" "$remote" "$command" <<'REMOTE'
 set -euo pipefail
-root="$1"
-release="$2"
-skip_backup="$3"
-read -ra build_services <<< "$4"
-read -ra up_services <<< "$5"
-exec 9>"$root/deploy.lock"
-flock 9
+deploy_remote() {
+  local root="$1"
+  local release="$2"
+  local skip_backup="$3"
+  local -a build_services up_services compose
+  local file active
+  read -ra build_services <<< "$4"
+  read -ra up_services <<< "$5"
+  exec 9>"$root/deploy.lock"
+  flock 9
 
-export POSTGRES_BOOTSTRAP_DIR="$root/infra/postgres"
-install -d "$POSTGRES_BOOTSTRAP_DIR"
-for file in bootstrap.sh bootstrap.sql; do
-  if [[ -f "$release/infra/postgres/$file" ]] && ! cmp -s "$release/infra/postgres/$file" "$POSTGRES_BOOTSTRAP_DIR/$file" 2>/dev/null; then
-    cp "$release/infra/postgres/$file" "$POSTGRES_BOOTSTRAP_DIR/$file"
+  export POSTGRES_BOOTSTRAP_DIR="$root/infra/postgres"
+  install -d "$POSTGRES_BOOTSTRAP_DIR"
+  for file in bootstrap.sh bootstrap.sql; do
+    if [[ -f "$release/infra/postgres/$file" ]] && ! cmp -s "$release/infra/postgres/$file" "$POSTGRES_BOOTSTRAP_DIR/$file" 2>/dev/null; then
+      cp "$release/infra/postgres/$file" "$POSTGRES_BOOTSTRAP_DIR/$file"
+    fi
+  done
+
+  compose=(docker compose --project-name may-be-gay --env-file "$root/.env.production")
+  active="$root"
+  if [[ -f "$root/current/compose.prod.yaml" ]]; then
+    active="$(readlink -f "$root/current")"
   fi
-done
+  if [[ "$skip_backup" == false ]]; then
+    echo "==> 2/5 Taking pre-deploy encrypted snapshot on VPS..."
+    "${compose[@]}" -f "$active/compose.prod.yaml" exec -T worker node --conditions=react-server --import tsx scripts/backup.ts </dev/null
+  else
+    echo "==> 2/5 Skipping pre-deploy backup (--skip-backup)."
+  fi
 
-compose=(docker compose --project-name may-be-gay --env-file "$root/.env.production")
-active="$root"
-if [[ -f "$root/current/compose.prod.yaml" ]]; then
-  active="$(readlink -f "$root/current")"
-fi
-if [[ "$skip_backup" == false ]]; then
-  echo "==> 2/5 Taking pre-deploy encrypted snapshot on VPS..."
-  "${compose[@]}" -f "$active/compose.prod.yaml" exec -T worker node --conditions=react-server --import tsx scripts/backup.ts
-else
-  echo "==> 2/5 Skipping pre-deploy backup (--skip-backup)."
-fi
+  echo "==> 3/5 Building images from the staged release..."
+  compose+=(-f "$release/compose.prod.yaml")
+  "${compose[@]}" build "${build_services[@]}" </dev/null
 
-echo "==> 3/5 Building images from the staged release..."
-compose+=(-f "$release/compose.prod.yaml")
-"${compose[@]}" build "${build_services[@]}"
+  echo "==> 4/5 Running database migrations and waiting for services..."
+  "${compose[@]}" run -T --rm migrate </dev/null
+  if ! "${compose[@]}" up -d --no-build --remove-orphans --wait --wait-timeout 120 "${up_services[@]}" </dev/null; then
+    "${compose[@]}" ps -a </dev/null || true
+    exit 1
+  fi
+  ln -s "$release" "$release/.active-release"
+  mv -Tf "$release/.active-release" "$root/current"
 
-echo "==> 4/5 Running database migrations and waiting for services..."
-"${compose[@]}" run -T --rm migrate
-if ! "${compose[@]}" up -d --no-build --remove-orphans --wait --wait-timeout 120 "${up_services[@]}"; then
-  "${compose[@]}" ps -a || true
-  exit 1
-fi
-ln -s "$release" "$release/.active-release"
-mv -Tf "$release/.active-release" "$root/current"
-
-echo "==> 5/5 Verifying health..."
-"${compose[@]}" exec -T worker node --conditions=react-server --import tsx scripts/check-operations.ts
+  echo "==> 5/5 Verifying health..."
+  "${compose[@]}" exec -T worker node --conditions=react-server --import tsx scripts/check-operations.ts </dev/null
+}
+deploy_remote "$@"
 REMOTE
   local health_code
   if ! health_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://app.may-be.gay/api/health)" || [[ "$health_code" != 200 ]]; then
