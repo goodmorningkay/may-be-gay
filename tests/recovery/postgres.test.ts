@@ -127,14 +127,12 @@ describe.skipIf(!source || !target)('full PostgreSQL 17 backup/restore', () => {
         })
             .webp()
             .toBuffer()
-        await db
-            .insert(user)
-            .values({
-                id,
-                email: `${id}@example.invalid`,
-                emailVerified: true,
-                name: 'Recovery fixture',
-            })
+        await db.insert(user).values({
+            id,
+            email: `${id}@example.invalid`,
+            emailVerified: true,
+            name: 'Recovery fixture',
+        })
         await db
             .insert(usernameClaims)
             .values({ username: `u-${id.slice(0, 10)}`, ownerId: id })
@@ -160,36 +158,32 @@ describe.skipIf(!source || !target)('full PostgreSQL 17 backup/restore', () => {
                 height: 2,
             },
             display = { ...original, key: keys.display }
-        await db
-            .insert(media)
-            .values({
-                id: assetId,
-                ownerId: id,
-                kind: 'image',
-                objectKey: keys.original,
-                state: 'ready',
-                contentType: 'image/webp',
-                actualBytes: body.length,
-                width: 2,
-                height: 2,
-            })
+        await db.insert(media).values({
+            id: assetId,
+            ownerId: id,
+            kind: 'image',
+            objectKey: keys.original,
+            state: 'ready',
+            contentType: 'image/webp',
+            actualBytes: body.length,
+            width: 2,
+            height: 2,
+        })
         const publicKey = publicObjectKey(assetId, token, 'image')
-        await db
-            .insert(mediaStorage)
-            .values({
-                assetId,
-                ownerId: id,
-                token,
-                state: 'ready',
-                kind: 'image',
-                chargedBytes: body.length * 3,
-                privateBytes: body.length * 2,
-                publicBudgetBytes: body.length,
-                original,
-                display,
-                publicKey,
-                expiresAt: new Date(Date.now() + 60000),
-            })
+        await db.insert(mediaStorage).values({
+            assetId,
+            ownerId: id,
+            token,
+            state: 'ready',
+            kind: 'image',
+            chargedBytes: body.length * 3,
+            privateBytes: body.length * 2,
+            publicBudgetBytes: body.length,
+            original,
+            display,
+            publicKey,
+            expiresAt: new Date(Date.now() + 60000),
+        })
         await db
             .insert(draftMedia)
             .values({ profileId: p.id, ownerId: id, mediaId: assetId })
@@ -197,14 +191,12 @@ describe.skipIf(!source || !target)('full PostgreSQL 17 backup/restore', () => {
             .insert(profileRevisions)
             .values({ profileId: p.id, revisionNumber: 1, document })
             .returning()
-        await db
-            .insert(revisionMedia)
-            .values({
-                profileId: p.id,
-                revisionId: r.id,
-                ownerId: id,
-                mediaId: assetId,
-            })
+        await db.insert(revisionMedia).values({
+            profileId: p.id,
+            revisionId: r.id,
+            ownerId: id,
+            mediaId: assetId,
+        })
         await db.transaction(async (tx) => {
             await lockMediaOwner(tx, id)
             await publishOwnedMedia(tx, id, [assetId])

@@ -75,12 +75,10 @@ export async function claimUsername(
                 .insert(profiles)
                 .values({ ownerId: owner.id })
                 .returning({ id: profiles.id })
-            await tx
-                .insert(profileDrafts)
-                .values({
-                    profileId: profile.id,
-                    document: defaultProfileDocument,
-                })
+            await tx.insert(profileDrafts).values({
+                profileId: profile.id,
+                document: defaultProfileDocument,
+            })
             return { username, profileId: profile.id }
         })
     } catch (error) {

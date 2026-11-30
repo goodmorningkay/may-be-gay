@@ -184,15 +184,13 @@ dbSuite('PostgreSQL persistence (disposable *_test database)', () => {
                 token: 'private-session-token',
                 expiresAt: new Date(Date.now() + 60_000),
             })
-        await db()
-            .insert(tables.account)
-            .values({
-                id: randomUUID(),
-                userId: person.id,
-                accountId: person.id,
-                providerId: 'credential',
-                password: 'private-library-hash',
-            })
+        await db().insert(tables.account).values({
+            id: randomUUID(),
+            userId: person.id,
+            accountId: person.id,
+            providerId: 'credential',
+            password: 'private-library-hash',
+        })
         await db()
             .insert(tables.verification)
             .values({
@@ -201,16 +199,14 @@ dbSuite('PostgreSQL persistence (disposable *_test database)', () => {
                 value: 'private-verification',
                 expiresAt: new Date(Date.now() + 60_000),
             })
-        await db()
-            .insert(tables.twoFactor)
-            .values({
-                id: randomUUID(),
-                userId: person.id,
-                secret: 'library-encrypted-secret',
-                backupCodes: 'library-encrypted-codes',
-                verified: false,
-                failedVerificationCount: 2,
-            })
+        await db().insert(tables.twoFactor).values({
+            id: randomUUID(),
+            userId: person.id,
+            secret: 'library-encrypted-secret',
+            backupCodes: 'library-encrypted-codes',
+            verified: false,
+            failedVerificationCount: 2,
+        })
         const [factor] = await db().select().from(tables.twoFactor)
         expect(factor).toMatchObject({
             verified: false,
@@ -326,21 +322,17 @@ dbSuite('PostgreSQL persistence (disposable *_test database)', () => {
                 kind: 'image',
             })
             .returning()
-        await db()
-            .insert(tables.revisionMedia)
-            .values({
-                profileId: person.profileId,
-                revisionId: revision.id,
-                ownerId: person.id,
-                mediaId: asset.id,
-            })
-        await db()
-            .insert(tables.draftMedia)
-            .values({
-                profileId: person.profileId,
-                ownerId: person.id,
-                mediaId: asset.id,
-            })
+        await db().insert(tables.revisionMedia).values({
+            profileId: person.profileId,
+            revisionId: revision.id,
+            ownerId: person.id,
+            mediaId: asset.id,
+        })
+        await db().insert(tables.draftMedia).values({
+            profileId: person.profileId,
+            ownerId: person.id,
+            mediaId: asset.id,
+        })
         await db().delete(tables.user).where(eq(tables.user.id, person.id))
         const [claim] = await db().select().from(tables.usernameClaims)
         expect(claim).toMatchObject({
@@ -436,13 +428,11 @@ dbSuite('PostgreSQL persistence (disposable *_test database)', () => {
         const person = await owner('json-versions')
         for (const document of [[], {}, { schemaVersion: 2 }]) {
             await expect(
-                db()
-                    .insert(tables.profileRevisions)
-                    .values({
-                        profileId: person.profileId,
-                        revisionNumber: 1,
-                        document,
-                    })
+                db().insert(tables.profileRevisions).values({
+                    profileId: person.profileId,
+                    revisionNumber: 1,
+                    document,
+                })
             ).rejects.toThrow()
         }
         await expect(
@@ -459,13 +449,11 @@ dbSuite('PostgreSQL persistence (disposable *_test database)', () => {
 
     it('returns null for unknown/unpublished profiles and never serves draft data', async () => {
         const person = await owner('unpublished')
-        await db()
-            .insert(tables.profileRevisions)
-            .values({
-                profileId: person.profileId,
-                revisionNumber: 1,
-                document: defaultProfileDocument,
-            })
+        await db().insert(tables.profileRevisions).values({
+            profileId: person.profileId,
+            revisionNumber: 1,
+            document: defaultProfileDocument,
+        })
         expect(await getPublishedProfile('unknown-name')).toBeNull()
         expect(await getPublishedProfile(person.username)).toBeNull()
     })
@@ -587,44 +575,36 @@ dbSuite('PostgreSQL persistence (disposable *_test database)', () => {
             .returning()
         for (const ownerId of [a.id, b.id]) {
             await expect(
-                db()
-                    .insert(tables.revisionMedia)
-                    .values({
-                        profileId: a.profileId,
-                        revisionId: revision.id,
-                        ownerId,
-                        mediaId: asset.id,
-                    })
+                db().insert(tables.revisionMedia).values({
+                    profileId: a.profileId,
+                    revisionId: revision.id,
+                    ownerId,
+                    mediaId: asset.id,
+                })
             ).rejects.toThrow()
             await expect(
-                db()
-                    .insert(tables.draftMedia)
-                    .values({
-                        profileId: a.profileId,
-                        ownerId,
-                        mediaId: asset.id,
-                    })
+                db().insert(tables.draftMedia).values({
+                    profileId: a.profileId,
+                    ownerId,
+                    mediaId: asset.id,
+                })
             ).rejects.toThrow()
         }
         const [owned] = await db()
             .insert(tables.media)
             .values({ ownerId: a.id, objectKey: randomUUID(), kind: 'image' })
             .returning()
-        await db()
-            .insert(tables.revisionMedia)
-            .values({
-                profileId: a.profileId,
-                revisionId: revision.id,
-                ownerId: a.id,
-                mediaId: owned.id,
-            })
-        await db()
-            .insert(tables.draftMedia)
-            .values({
-                profileId: a.profileId,
-                ownerId: a.id,
-                mediaId: owned.id,
-            })
+        await db().insert(tables.revisionMedia).values({
+            profileId: a.profileId,
+            revisionId: revision.id,
+            ownerId: a.id,
+            mediaId: owned.id,
+        })
+        await db().insert(tables.draftMedia).values({
+            profileId: a.profileId,
+            ownerId: a.id,
+            mediaId: owned.id,
+        })
         await expect(
             db().delete(tables.media).where(eq(tables.media.id, owned.id))
         ).rejects.toThrow()
@@ -633,36 +613,30 @@ dbSuite('PostgreSQL persistence (disposable *_test database)', () => {
     it('does not accept uninspected media as ready or negative aggregate counts', async () => {
         const person = await owner('media-state')
         await expect(
-            db()
-                .insert(tables.media)
-                .values({
-                    ownerId: person.id,
-                    objectKey: randomUUID(),
-                    kind: 'image',
-                    state: 'ready',
-                    actualBytes: 100,
-                    width: 2,
-                    height: 2,
-                })
+            db().insert(tables.media).values({
+                ownerId: person.id,
+                objectKey: randomUUID(),
+                kind: 'image',
+                state: 'ready',
+                actualBytes: 100,
+                width: 2,
+                height: 2,
+            })
         ).rejects.toThrow()
         await expect(
-            db()
-                .insert(tables.dailyProfileMetrics)
-                .values({
-                    profileId: person.profileId,
-                    day: '2026-11-10',
-                    views: -1,
-                })
+            db().insert(tables.dailyProfileMetrics).values({
+                profileId: person.profileId,
+                day: '2026-11-10',
+                views: -1,
+            })
         ).rejects.toThrow()
         await expect(
-            db()
-                .insert(tables.jobs)
-                .values({
-                    kind: 'email',
-                    idempotencyKey: randomUUID(),
-                    payload: {},
-                    state: 'running',
-                })
+            db().insert(tables.jobs).values({
+                kind: 'email',
+                idempotencyKey: randomUUID(),
+                payload: {},
+                state: 'running',
+            })
         ).rejects.toThrow()
     })
 

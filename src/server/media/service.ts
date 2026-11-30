@@ -215,14 +215,12 @@ export async function uploadMedia(
                 expiresAt: new Date(Date.now() + RESERVATION_MS),
             })
             .returning()
-        await tx
-            .insert(media)
-            .values({
-                id: assetId,
-                ownerId,
-                kind,
-                objectKey: objectKeys(assetId, token).quarantine,
-            })
+        await tx.insert(media).values({
+            id: assetId,
+            ownerId,
+            kind,
+            objectKey: objectKeys(assetId, token).quarantine,
+        })
         // A durable expiry check already exists if the uploader dies at any point.
         await enqueue(
             tx,

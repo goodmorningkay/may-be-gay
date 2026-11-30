@@ -96,14 +96,12 @@ export async function signIn(page: Page, email: string) {
 }
 export async function confirmPassword(page: Page) {
     await page.goto(`${app}/account/security`)
-    const form = page
-        .locator('form')
-        .filter({
-            has: page.getByRole('button', {
-                name: 'Confirm password',
-                exact: true,
-            }),
-        })
+    const form = page.locator('form').filter({
+        has: page.getByRole('button', {
+            name: 'Confirm password',
+            exact: true,
+        }),
+    })
     await form.getByLabel('Password', { exact: true }).fill(password)
     await form.getByRole('button').click()
     await expect(page.getByRole('status')).toHaveText('Password confirmed.')

@@ -109,26 +109,22 @@ describe.skipIf(!testUrl)(
         async function owner() {
             const id = randomUUID(),
                 username = `u-${id.slice(0, 8)}`
-            await harness.db
-                .insert(user)
-                .values({
-                    id,
-                    email: `${id}@example.invalid`,
-                    name: 'Owner',
-                    emailVerified: true,
-                })
+            await harness.db.insert(user).values({
+                id,
+                email: `${id}@example.invalid`,
+                name: 'Owner',
+                emailVerified: true,
+            })
             await harness.db
                 .insert(usernameClaims)
                 .values({ username, ownerId: id })
             const [profile] = await harness.client<
                 { id: string }[]
             >`insert into profiles(owner_id) values (${id}) returning id`
-            await harness.db
-                .insert(profileDrafts)
-                .values({
-                    profileId: profile.id,
-                    document: defaultProfileDocument,
-                })
+            await harness.db.insert(profileDrafts).values({
+                profileId: profile.id,
+                document: defaultProfileDocument,
+            })
             return { id, profileId: profile.id }
         }
         async function upload(ownerId: string) {
@@ -182,14 +178,12 @@ describe.skipIf(!testUrl)(
                         document: defaultProfileDocument,
                     })
                     .returning()
-                await tx
-                    .insert(revisionMedia)
-                    .values({
-                        revisionId: revision.id,
-                        profileId,
-                        ownerId,
-                        mediaId: assetId,
-                    })
+                await tx.insert(revisionMedia).values({
+                    revisionId: revision.id,
+                    profileId,
+                    ownerId,
+                    mediaId: assetId,
+                })
                 await tx
                     .update(profiles)
                     .set({ currentRevisionId: revision.id })
@@ -315,13 +309,11 @@ describe.skipIf(!testUrl)(
         it('rejects removal of retained drafts and history references', async () => {
             const a = await owner(),
                 row = await ready(a.id)
-            await harness.db
-                .insert(draftMedia)
-                .values({
-                    profileId: a.profileId,
-                    ownerId: a.id,
-                    mediaId: row.assetId,
-                })
+            await harness.db.insert(draftMedia).values({
+                profileId: a.profileId,
+                ownerId: a.id,
+                mediaId: row.assetId,
+            })
             await expect(
                 deleteOwnedMedia(a.id, row.assetId)
             ).rejects.toMatchObject({ code: 'MEDIA_RETAINED' })
@@ -900,18 +892,16 @@ describe.skipIf(!testUrl)(
         it('discovers old and new ready assets despite 1000 old rejection rows, and bounds feedback', async () => {
             const a = await owner(),
                 old = await ready(a.id)
-            await harness.db
-                .insert(media)
-                .values(
-                    Array.from({ length: 1000 }, (_, n) => ({
-                        id: randomUUID(),
-                        ownerId: a.id,
-                        kind: 'image',
-                        state: 'rejected',
-                        objectKey: `rejected-${n}`,
-                        createdAt: new Date(1000 + n),
-                    }))
-                )
+            await harness.db.insert(media).values(
+                Array.from({ length: 1000 }, (_, n) => ({
+                    id: randomUUID(),
+                    ownerId: a.id,
+                    kind: 'image',
+                    state: 'rejected',
+                    objectKey: `rejected-${n}`,
+                    createdAt: new Date(1000 + n),
+                }))
+            )
             const newest = await ready(a.id),
                 list = await listOwnedMedia(a.id)
             expect(
@@ -967,59 +957,53 @@ describe.skipIf(!testUrl)(
                 id: randomUUID(),
                 token: randomUUID(),
             }))
-            await harness.db
-                .insert(media)
-                .values(
-                    rows.map((r) => ({
-                        id: r.id,
-                        ownerId: a.id,
-                        kind: 'image',
-                        state: 'ready',
-                        objectKey: objectKeys(r.id, r.token).original,
-                        contentType: 'image/webp',
-                        actualBytes: 1,
-                        width: 1,
-                        height: 1,
-                    }))
-                )
-            await harness.db
-                .insert(mediaStorage)
-                .values(
-                    rows.map((r) => ({
-                        assetId: r.id,
-                        ownerId: a.id,
-                        token: r.token,
-                        kind: 'image',
-                        state: 'ready',
-                        chargedBytes: 3,
-                        privateBytes: 2,
-                        publicBudgetBytes: 1,
-                        original: {
-                            area: 'private' as const,
-                            key: objectKeys(r.id, r.token).original,
-                            bytes: 1,
-                            contentType: 'image/webp' as const,
-                        },
-                        display: {
-                            area: 'private' as const,
-                            key: objectKeys(r.id, r.token).display,
-                            bytes: 1,
-                            contentType: 'image/webp' as const,
-                        },
-                        publicKey: `v1/${r.id}/${r.token}/public.webp`,
-                        expiresAt: new Date(),
-                    }))
-                )
-            await harness.db
-                .insert(media)
-                .values(
-                    Array.from({ length: MAX_REJECTION_FEEDBACK }, (_, n) => ({
-                        ownerId: a.id,
-                        kind: 'image',
-                        state: 'rejected',
-                        objectKey: `rejected-${n}`,
-                    }))
-                )
+            await harness.db.insert(media).values(
+                rows.map((r) => ({
+                    id: r.id,
+                    ownerId: a.id,
+                    kind: 'image',
+                    state: 'ready',
+                    objectKey: objectKeys(r.id, r.token).original,
+                    contentType: 'image/webp',
+                    actualBytes: 1,
+                    width: 1,
+                    height: 1,
+                }))
+            )
+            await harness.db.insert(mediaStorage).values(
+                rows.map((r) => ({
+                    assetId: r.id,
+                    ownerId: a.id,
+                    token: r.token,
+                    kind: 'image',
+                    state: 'ready',
+                    chargedBytes: 3,
+                    privateBytes: 2,
+                    publicBudgetBytes: 1,
+                    original: {
+                        area: 'private' as const,
+                        key: objectKeys(r.id, r.token).original,
+                        bytes: 1,
+                        contentType: 'image/webp' as const,
+                    },
+                    display: {
+                        area: 'private' as const,
+                        key: objectKeys(r.id, r.token).display,
+                        bytes: 1,
+                        contentType: 'image/webp' as const,
+                    },
+                    publicKey: `v1/${r.id}/${r.token}/public.webp`,
+                    expiresAt: new Date(),
+                }))
+            )
+            await harness.db.insert(media).values(
+                Array.from({ length: MAX_REJECTION_FEEDBACK }, (_, n) => ({
+                    ownerId: a.id,
+                    kind: 'image',
+                    state: 'rejected',
+                    objectKey: `rejected-${n}`,
+                }))
+            )
             const list = mediaListSchema.parse(
                 JSON.parse(
                     JSON.stringify(await listOwnedMedia(a.id, a.profileId))
@@ -1124,28 +1108,24 @@ describe.skipIf(!testUrl)(
             const connection = workerConnection(testUrl),
                 queue = new Queue(connection)
             try {
-                await harness.db
-                    .insert(jobs)
-                    .values({
-                        kind: 'media',
-                        idempotencyKey: 'explicit-event',
-                        payload: {
-                            version: 1,
-                            action: 'reconcile',
-                            ownerId: 'bounded-sweep-fixture',
-                        },
-                    })
+                await harness.db.insert(jobs).values({
+                    kind: 'media',
+                    idempotencyKey: 'explicit-event',
+                    payload: {
+                        version: 1,
+                        action: 'reconcile',
+                        ownerId: 'bounded-sweep-fixture',
+                    },
+                })
                 const explicit = await queue.claim(true)
                 expect((explicit?.payload as { action: string })?.action).toBe(
                     'reconcile'
                 )
-                await harness.db
-                    .insert(jobs)
-                    .values({
-                        kind: 'media_deletion',
-                        idempotencyKey: 'explicit-delete',
-                        payload: { version: 1 },
-                    })
+                await harness.db.insert(jobs).values({
+                    kind: 'media_deletion',
+                    idempotencyKey: 'explicit-delete',
+                    payload: { version: 1 },
+                })
                 const removal = await queue.claim(true)
                 expect(removal?.kind).toBe('media_deletion')
                 // A finished periodic job is repaired later; running claim fences survive

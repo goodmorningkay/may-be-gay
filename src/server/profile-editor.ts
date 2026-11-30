@@ -519,16 +519,14 @@ async function publish(
                     'This profile was not found.'
                 )
             if (ids.length)
-                await tx
-                    .insert(revisionMedia)
-                    .values(
-                        ids.map((mediaId) => ({
-                            revisionId: revision.id,
-                            profileId: profile.id,
-                            ownerId: principal.userId,
-                            mediaId,
-                        }))
-                    )
+                await tx.insert(revisionMedia).values(
+                    ids.map((mediaId) => ({
+                        revisionId: revision.id,
+                        profileId: profile.id,
+                        ownerId: principal.userId,
+                        mediaId,
+                    }))
+                )
             await replaceDraft(
                 tx,
                 principal.userId,

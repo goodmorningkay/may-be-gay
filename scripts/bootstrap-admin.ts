@@ -48,13 +48,11 @@ async function main() {
                 .set({ role: 'admin', updatedAt: new Date() })
                 .where(eq(user.id, owner.id))
             await tx.delete(session).where(eq(session.userId, owner.id))
-            await tx
-                .insert(auditEvents)
-                .values({
-                    subjectUserId: owner.id,
-                    action: 'operator.bootstrap_admin',
-                    metadata: {},
-                })
+            await tx.insert(auditEvents).values({
+                subjectUserId: owner.id,
+                action: 'operator.bootstrap_admin',
+                metadata: {},
+            })
         })
         console.log(
             'Verified account designated. Sign in and complete authenticator setup before administrator access.'

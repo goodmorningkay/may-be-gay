@@ -259,13 +259,11 @@ test('autosave races, stale tabs, failure recovery, history, report administrati
             r.url().includes('/api/media?kind=image') &&
             r.request().method() === 'POST'
     )
-    await page
-        .getByLabel('Upload image', { exact: false })
-        .setInputFiles({
-            name: 'invalid.png',
-            mimeType: 'image/png',
-            buffer: Buffer.from('not an image'),
-        })
+    await page.getByLabel('Upload image', { exact: false }).setInputFiles({
+        name: 'invalid.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from('not an image'),
+    })
     expect((await rejected).status()).toBe(202)
     await fixture('drain')
     let library = await (
@@ -434,14 +432,12 @@ test('autosave races, stale tabs, failure recovery, history, report administrati
             ).status()
         ).toBe(403)
         await admin.goto(`${app}/account/security`)
-        const setup = admin
-            .locator('form')
-            .filter({
-                has: admin.getByRole('button', {
-                    name: 'Set up authenticator',
-                    exact: true,
-                }),
-            })
+        const setup = admin.locator('form').filter({
+            has: admin.getByRole('button', {
+                name: 'Set up authenticator',
+                exact: true,
+            }),
+        })
         await setup.getByLabel('Password', { exact: true }).fill(password)
         await setup.getByRole('button').click()
         const key = admin.locator('code')
@@ -601,14 +597,12 @@ for (const rotation of ['password', 'enable', 'disable'] as const) {
             ).id
         }
         async function enroll() {
-            const setup = page
-                .locator('form')
-                .filter({
-                    has: page.getByRole('button', {
-                        name: 'Set up authenticator',
-                        exact: true,
-                    }),
-                })
+            const setup = page.locator('form').filter({
+                has: page.getByRole('button', {
+                    name: 'Set up authenticator',
+                    exact: true,
+                }),
+            })
             await setup.getByLabel('Password', { exact: true }).fill(password)
             await setup.getByRole('button').click()
             await expect(page.locator('code')).toBeVisible()
@@ -628,14 +622,12 @@ for (const rotation of ['password', 'enable', 'disable'] as const) {
         if (rotation === 'disable') await enroll()
         const before = await currentSession()
         if (rotation === 'password') {
-            const form = page
-                .locator('form')
-                .filter({
-                    has: page.getByRole('button', {
-                        name: 'Change password',
-                        exact: true,
-                    }),
-                })
+            const form = page.locator('form').filter({
+                has: page.getByRole('button', {
+                    name: 'Change password',
+                    exact: true,
+                }),
+            })
             await form
                 .getByLabel('Current password', { exact: true })
                 .fill(password)
@@ -648,14 +640,12 @@ for (const rotation of ['password', 'enable', 'disable'] as const) {
             )
         } else if (rotation === 'enable') await enroll()
         else {
-            const form = page
-                .locator('form')
-                .filter({
-                    has: page.getByRole('button', {
-                        name: 'Disable authenticator',
-                        exact: true,
-                    }),
-                })
+            const form = page.locator('form').filter({
+                has: page.getByRole('button', {
+                    name: 'Disable authenticator',
+                    exact: true,
+                }),
+            })
             await form.getByLabel('Password', { exact: true }).fill(password)
             await form.getByRole('button').click()
             await expect(page.getByRole('status')).toContainText(

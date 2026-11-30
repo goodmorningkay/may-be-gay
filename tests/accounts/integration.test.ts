@@ -1203,14 +1203,12 @@ const password = 'test account password 2048'
             await revokeInvite(revoked.id)
             const expiredToken = 'X'.repeat(43)
             const { hashInviteToken } = await import('@/server/invites')
-            await h.db
-                .insert(invites)
-                .values({
-                    email: 'expired@example.invalid',
-                    tokenHash: hashInviteToken(expiredToken),
-                    createdAt: new Date(Date.now() - 7200000),
-                    expiresAt: new Date(Date.now() - 3600000),
-                })
+            await h.db.insert(invites).values({
+                email: 'expired@example.invalid',
+                tokenHash: hashInviteToken(expiredToken),
+                createdAt: new Date(Date.now() - 7200000),
+                expiresAt: new Date(Date.now() - 3600000),
+            })
             const wrong = await issueInvite({ email: 'right@example.invalid' })
             for (const [email, token] of [
                 ['revoked@example.invalid', revoked.token],
@@ -1276,15 +1274,13 @@ const password = 'test account password 2048'
             await h.db
                 .insert(serviceSettings)
                 .values({ id: true, accountLimit: 51 })
-            await h.db
-                .insert(user)
-                .values(
-                    Array.from({ length: 50 }, (_, n) => ({
-                        id: `existing-${n}`,
-                        email: `existing-${n}@example.invalid`,
-                        name: 'Existing',
-                    }))
-                )
+            await h.db.insert(user).values(
+                Array.from({ length: 50 }, (_, n) => ({
+                    id: `existing-${n}`,
+                    email: `existing-${n}@example.invalid`,
+                    name: 'Existing',
+                }))
+            )
             const a = await issueInvite({
                 email: 'fiftyfirst-a@example.invalid',
             })

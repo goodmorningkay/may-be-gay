@@ -89,12 +89,10 @@ describe('server session error boundary', () => {
     beforeEach(() => {
         vi.stubEnv('SITE_DOMAIN', 'may-be.localhost')
         mocks.configure.mockReset()
-        mocks.library
-            .mockReset()
-            .mockResolvedValue({
-                session: { id: 'session' },
-                user: { id: 'owner' },
-            })
+        mocks.library.mockReset().mockResolvedValue({
+            session: { id: 'session' },
+            user: { id: 'owner' },
+        })
         mocks.rows.mockReset().mockResolvedValue([record])
         mocks.rateLimit.mockReset().mockResolvedValue(undefined)
     })

@@ -6,16 +6,18 @@ const css = readFileSync(
     'utf8'
 )
 const palettes = new Map(
-    [...css.matchAll(/\.profile\[data-preset="([^"]+)"\]\s*\{([^}]+)\}/g)].map(
-        ([, preset, body]) => [
-            preset,
-            Object.fromEntries(
-                [...body.matchAll(/--([a-z]+):\s*(#[a-f0-9]{6})/gi)].map(
-                    ([, key, value]) => [key, value]
-                )
-            ),
-        ]
-    )
+    [
+        ...css.matchAll(
+            /\.profile\[data-preset=(["'])([^"']+)\1\]\s*\{([^}]+)\}/g
+        ),
+    ].map(([, , preset, body]) => [
+        preset,
+        Object.fromEntries(
+            [...body.matchAll(/--([a-z]+):\s*(#[a-f0-9]{6})/gi)].map(
+                ([, key, value]) => [key, value]
+            )
+        ),
+    ])
 )
 
 function luminance(hex: string): number {

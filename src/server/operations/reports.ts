@@ -78,16 +78,14 @@ export async function submitReport(raw: unknown) {
             .select({ n: sql<number>`count(*)::int` })
             .from(reports)
         if (count.n >= 10000) return
-        await tx
-            .insert(reports)
-            .values({
-                profileId: target.profileId,
-                targetUsername: data.username,
-                mediaId: data.mediaId?.toLowerCase(),
-                linkId: data.linkId?.toLowerCase(),
-                reason: data.reason,
-                details: data.details || null,
-                reporterEmail: data.contact || null,
-            })
+        await tx.insert(reports).values({
+            profileId: target.profileId,
+            targetUsername: data.username,
+            mediaId: data.mediaId?.toLowerCase(),
+            linkId: data.linkId?.toLowerCase(),
+            reason: data.reason,
+            details: data.details || null,
+            reporterEmail: data.contact || null,
+        })
     })
 }

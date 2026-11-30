@@ -61,14 +61,12 @@ async function main() {
             hiddenLink = 'https://private.invalid/hidden'
         ) {
             const id = randomUUID()
-            await database.db
-                .insert(tables.user)
-                .values({
-                    id,
-                    name: 'PRIVATE ACCOUNT NAME',
-                    email: `${id}@private.invalid`,
-                    emailVerified: true,
-                })
+            await database.db.insert(tables.user).values({
+                id,
+                name: 'PRIVATE ACCOUNT NAME',
+                email: `${id}@private.invalid`,
+                emailVerified: true,
+            })
             await database.db
                 .insert(tables.usernameClaims)
                 .values({ username, ownerId: id })
@@ -76,15 +74,13 @@ async function main() {
                 .insert(tables.profiles)
                 .values({ ownerId: id })
                 .returning()
-            await database.db
-                .insert(tables.profileDrafts)
-                .values({
-                    profileId: profile.id,
-                    document: {
-                        ...defaultProfileDocument,
-                        bio: 'PRIVATE DRAFT ONLY',
-                    },
-                })
+            await database.db.insert(tables.profileDrafts).values({
+                profileId: profile.id,
+                document: {
+                    ...defaultProfileDocument,
+                    bio: 'PRIVATE DRAFT ONLY',
+                },
+            })
             const [revision] = await database.db
                 .insert(tables.profileRevisions)
                 .values({
@@ -455,15 +451,13 @@ async function main() {
             // Exercise the actual production SSR logger, using a disposable account
             // and a role-level failure that leaves the maintenance gate operational.
             const password = 'local-http-smoke-password-only'
-            await database.db
-                .insert(tables.account)
-                .values({
-                    id: randomUUID(),
-                    accountId: alice.id,
-                    providerId: 'credential',
-                    userId: alice.id,
-                    password: await hashPassword(password),
-                })
+            await database.db.insert(tables.account).values({
+                id: randomUUID(),
+                accountId: alice.id,
+                providerId: 'credential',
+                userId: alice.id,
+                password: await hashPassword(password),
+            })
             const payload = JSON.stringify({
                 email: `${alice.id}@private.invalid`,
                 password,

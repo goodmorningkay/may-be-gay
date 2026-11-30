@@ -125,15 +125,13 @@ describe.skipIf(!testUrl)(
             await h.db
                 .insert(user)
                 .values({ id, email, name: 'Test owner', emailVerified: true })
-            await h.db
-                .insert(account)
-                .values({
-                    id: randomUUID(),
-                    accountId: id,
-                    userId: id,
-                    providerId: 'credential',
-                    password: await hashPassword(password),
-                })
+            await h.db.insert(account).values({
+                id: randomUUID(),
+                accountId: id,
+                userId: id,
+                providerId: 'credential',
+                password: await hashPassword(password),
+            })
             const res = await handleAuth(
                 new Request(`${origin}/api/auth/sign-in/email`, {
                     method: 'POST',
@@ -148,39 +146,33 @@ describe.skipIf(!testUrl)(
                 .join('; ')
             const principal = (await getSession(headers(cookie)))!
             expect(principal).toBeTruthy()
-            await h.db
-                .insert(sessionAssurance)
-                .values({
-                    sessionId: principal.sessionId,
-                    reauthenticatedAt: new Date(),
-                    ...(admin ? { secondFactorAt: new Date() } : {}),
-                })
+            await h.db.insert(sessionAssurance).values({
+                sessionId: principal.sessionId,
+                reauthenticatedAt: new Date(),
+                ...(admin ? { secondFactorAt: new Date() } : {}),
+            })
             if (admin) {
                 await h.db
                     .update(user)
                     .set({ role: 'admin', twoFactorEnabled: true })
                     .where(eq(user.id, id))
-                await h.db
-                    .insert(twoFactor)
-                    .values({
-                        id: randomUUID(),
-                        userId: id,
-                        secret: 'private-fixture-factor',
-                        backupCodes: 'private-fixture-backup',
-                        verified: true,
-                    })
+                await h.db.insert(twoFactor).values({
+                    id: randomUUID(),
+                    userId: id,
+                    secret: 'private-fixture-factor',
+                    backupCodes: 'private-fixture-backup',
+                    verified: true,
+                })
             }
             await h.db.insert(usernameClaims).values({ username, ownerId: id })
             const [profile] = await h.db
                 .insert(profiles)
                 .values({ ownerId: id })
                 .returning()
-            await h.db
-                .insert(profileDrafts)
-                .values({
-                    profileId: profile.id,
-                    document: defaultProfileDocument,
-                })
+            await h.db.insert(profileDrafts).values({
+                profileId: profile.id,
+                document: defaultProfileDocument,
+            })
             return {
                 id,
                 username,
@@ -219,35 +211,31 @@ describe.skipIf(!testUrl)(
                     height: 1,
                 },
                 display = { ...original, key: keys.display }
-            await h.db
-                .insert(media)
-                .values({
-                    id: assetId,
-                    ownerId: o.id,
-                    objectKey: keys.quarantine,
-                    state: 'ready',
-                    kind: 'image',
-                    contentType: 'image/webp',
-                    actualBytes: body.length * 2,
-                    width: 1,
-                    height: 1,
-                })
-            await h.db
-                .insert(mediaStorage)
-                .values({
-                    assetId,
-                    token,
-                    ownerId: o.id,
-                    kind: 'image',
-                    state: 'ready',
-                    chargedBytes: body.length * 3,
-                    privateBytes: body.length * 2,
-                    publicBudgetBytes: body.length,
-                    original,
-                    display,
-                    publicKey: publicObjectKey(assetId, token, 'image'),
-                    expiresAt: new Date(Date.now() + 60000),
-                })
+            await h.db.insert(media).values({
+                id: assetId,
+                ownerId: o.id,
+                objectKey: keys.quarantine,
+                state: 'ready',
+                kind: 'image',
+                contentType: 'image/webp',
+                actualBytes: body.length * 2,
+                width: 1,
+                height: 1,
+            })
+            await h.db.insert(mediaStorage).values({
+                assetId,
+                token,
+                ownerId: o.id,
+                kind: 'image',
+                state: 'ready',
+                chargedBytes: body.length * 3,
+                privateBytes: body.length * 2,
+                publicBudgetBytes: body.length,
+                original,
+                display,
+                publicKey: publicObjectKey(assetId, token, 'image'),
+                expiresAt: new Date(Date.now() + 60000),
+            })
             return { assetId, token, body }
         }
         async function publish(o: Owner, patch: Partial<ProfileDocument> = {}) {
@@ -570,16 +558,14 @@ describe.skipIf(!testUrl)(
             expect(
                 (await h.db.select().from(dailyProfileMetrics))[0].views
             ).toBe(1000000)
-            await h.db
-                .insert(dailyLinkMetrics)
-                .values(
-                    Array.from({ length: 99 }, () => ({
-                        profileId: a.profileId,
-                        day,
-                        linkId: randomUUID(),
-                        clicks: 1,
-                    }))
-                )
+            await h.db.insert(dailyLinkMetrics).values(
+                Array.from({ length: 99 }, () => ({
+                    profileId: a.profileId,
+                    day,
+                    linkId: randomUUID(),
+                    clicks: 1,
+                }))
+            )
             const newId = randomUUID()
             await publish(a, {
                 links: [
@@ -1061,32 +1047,26 @@ describe.skipIf(!testUrl)(
                 b = await owner(),
                 asset = await fixtureAsset(a)
             await publish(a, { avatarAssetId: asset.assetId })
-            await h.db
-                .insert(verification)
-                .values({
-                    id: randomUUID(),
-                    identifier: 'reset-password:private-token',
-                    value: a.id,
-                    expiresAt: new Date(Date.now() + 60000),
-                })
-            await h.db
-                .insert(jobs)
-                .values({
-                    kind: 'email',
-                    ownerId: a.id,
-                    idempotencyKey: randomUUID(),
-                    payload: {
-                        to: a.email,
-                        url: 'https://private-token.invalid/',
-                    },
-                })
-            await h.db
-                .insert(reports)
-                .values({
-                    targetUsername: b.username,
-                    reason: 'other',
-                    reporterEmail: a.email,
-                })
+            await h.db.insert(verification).values({
+                id: randomUUID(),
+                identifier: 'reset-password:private-token',
+                value: a.id,
+                expiresAt: new Date(Date.now() + 60000),
+            })
+            await h.db.insert(jobs).values({
+                kind: 'email',
+                ownerId: a.id,
+                idempotencyKey: randomUUID(),
+                payload: {
+                    to: a.email,
+                    url: 'https://private-token.invalid/',
+                },
+            })
+            await h.db.insert(reports).values({
+                targetUsername: b.username,
+                reason: 'other',
+                reporterEmail: a.email,
+            })
             await deleteAccount(boundRequest(a, {}), {
                 confirmation: 'DELETE MY ACCOUNT',
             })
@@ -1225,30 +1205,24 @@ describe.skipIf(!testUrl)(
             await h.db
                 .insert(dailyProfileMetrics)
                 .values({ profileId: a.profileId, day: '2000-01-01', views: 1 })
-            await h.db
-                .insert(dailyLinkMetrics)
-                .values({
-                    profileId: a.profileId,
-                    day: '2000-01-01',
-                    linkId: randomUUID(),
-                    clicks: 1,
-                })
-            await h.db
-                .insert(reports)
-                .values({
-                    targetUsername: a.username,
-                    reason: 'other',
-                    reporterEmail: 'private@example.invalid',
-                    details: 'private details',
-                    createdAt: new Date(Date.now() - 40 * 86400000),
-                })
-            await h.db
-                .insert(reports)
-                .values({
-                    targetUsername: a.username,
-                    reason: 'other',
-                    createdAt: old,
-                })
+            await h.db.insert(dailyLinkMetrics).values({
+                profileId: a.profileId,
+                day: '2000-01-01',
+                linkId: randomUUID(),
+                clicks: 1,
+            })
+            await h.db.insert(reports).values({
+                targetUsername: a.username,
+                reason: 'other',
+                reporterEmail: 'private@example.invalid',
+                details: 'private details',
+                createdAt: new Date(Date.now() - 40 * 86400000),
+            })
+            await h.db.insert(reports).values({
+                targetUsername: a.username,
+                reason: 'other',
+                createdAt: old,
+            })
             await getDatabase()
                 .insert(recoveryEvents)
                 .values({
