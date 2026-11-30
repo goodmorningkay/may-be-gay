@@ -11,6 +11,7 @@
 - CI runs `npm run typecheck`, `npm run lint`, `npm test`, then `npm run build` and `npm run test:http`. By default the HTTP smoke starts its own production server. It resets a disposable DB and needs two URLs for that same DB: `TEST_DATABASE_URL` (migrator) and `TEST_APP_DATABASE_URL` (runtime). Run it after building and separately from Vitest.
 - Run browser tests with `npm run test:e2e -- --project=lifecycle tests/e2e/profile-embeds.spec.ts` for one spec, or omit the filters for all projects. The wrapper builds Next and provisions isolated Docker HTTPS, DB, and fixtures; `test:e2e:runner` alone does not. Don't build Next concurrently with the wrapper.
 - `npm run db:generate` generates SQL and metadata in `drizzle/` offline from the schema files listed in `drizzle.config.ts`. Apply reviewed migrations with `npm run db:migrate` (loads optional `.env`) or `docker compose run --rm migrate`. Use `MIGRATION_DATABASE_URL` for DDL and `DATABASE_URL` for runtime; don't use schema push.
+- `npx run prettier . --check` checks for any code written that has not met formatting requirements, if any files report as a warning run `npx run prettier . --write` to resolve before commiting.
 
 ## Where changes land
 
