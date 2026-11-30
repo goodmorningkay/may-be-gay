@@ -3,16 +3,52 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ProfileDocument } from "@/domain/profile";
 import type { PublicMediaMap } from "@/domain/media";
+import type { LastFmSnapshots } from "@/domain/profile-embeds";
 import { ProfileView } from "@/components/profile-view";
 import { EditorIcon } from "./editor-icon";
+import { requestJson } from "./api";
 import styles from "./editor.module.css";
 
 /** Same-origin empty frame gives ProfileView a real responsive viewport, without an API read or publication. */
-export function LivePreview({ document: profile, username, siteDomain, media, size }: { document: ProfileDocument; username: string; siteDomain: string; media: PublicMediaMap; size: "mobile" | "desktop" }) {
+export function LivePreview({ document: profile, username, siteDomain, media, size, profileId, activityKey }: {
+  document: ProfileDocument;
+  username: string;
+  siteDomain: string;
+  media: PublicMediaMap;
+  size: "mobile" | "desktop";
+  profileId: string;
+  activityKey: string;
+}) {
   const width = size === "mobile" ? 375 : 960;
   const viewport = useRef<HTMLDivElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
   const [target, setTarget] = useState<HTMLElement | null>(null);
+  const [activity, setActivity] = useState<LastFmSnapshots>();
+  useEffect(() => {
+    if (activityKey === "[]") return;
+    let pending: AbortController | undefined;
+    function refresh() {
+      if (document.hidden || pending) return;
+      const controller = new AbortController();
+      pending = controller;
+      void requestJson("/api/profile?view=listening", {
+        headers: { "x-editor-profile": profileId },
+        signal: controller.signal,
+      }).then(value => {
+        if (!controller.signal.aborted) setActivity(value as LastFmSnapshots);
+      }, () => {
+        if (!controller.signal.aborted) setActivity(undefined);
+      }).finally(() => { pending = undefined; });
+    }
+    refresh();
+    const timer = setInterval(refresh, 45_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      pending?.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [activityKey, profileId]);
   useLayoutEffect(() => {
     const box = viewport.current;
     const frame = iframe.current;
@@ -62,6 +98,7 @@ export function LivePreview({ document: profile, username, siteDomain, media, si
     {target ? createPortal(<div onClickCapture={event => {
       const anchor = (event.target as HTMLElement).closest("a");
       if (anchor) { anchor.target = "_blank"; anchor.rel = "noopener noreferrer"; }
-    }}><ProfileView document={profile} username={username} siteDomain={siteDomain} media={media} livePreview /></div>, target) : null}
+    }}><ProfileView document={profile} username={username} siteDomain={siteDomain} media={media}
+      lastFmSnapshots={activityKey === "[]" ? undefined : activity} /></div>, target) : null}
   </div>;
 }

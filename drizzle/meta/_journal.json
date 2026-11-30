@@ -71,6 +71,13 @@
       "when": 1795374258814,
       "tag": "0009_optional_account_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795991448960,
+      "tag": "0010_lastfm_profile_settings",
+      "breakpoints": true
     }
   ]
 }

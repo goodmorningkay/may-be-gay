@@ -43,6 +43,13 @@ describe("private editor HTTP boundary", () => {
       ["/api/profile/publish", { expectedVersion: 3 }], ["/api/profile/unpublish", {}], [`/api/profile/revisions/${uuid}/restore`, { expectedVersion: 5 }],
     ]);
   });
+  it("sends optional account and editor identity headers on reads", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json(responseState)); vi.stubGlobal("fetch", fetch);
+    expect(await editorTransport.read({ accountId: "acct-1", profileId: uuid })).toEqual(responseState);
+    const headers = new Headers((fetch.mock.calls[0][1] as RequestInit).headers);
+    expect(headers.get("x-account-id")).toBe("acct-1");
+    expect(headers.get("x-editor-profile")).toBe(uuid);
+  });
   it("rejects invalid successful draft responses before they enter the renderer", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...responseState, document: { ...defaultProfileDocument, links: [{ id: uuid, label: "Bad", url: "javascript:alert(1)", visible: true }] } })));
     await expect(editorTransport.read()).rejects.toBeInstanceOf(EditorRequestError);

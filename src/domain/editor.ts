@@ -10,8 +10,9 @@ export type EditorState = {
 };
 export type EditorAction = "publish" | "unpublish" | { restore: string };
 export type FieldErrors = Record<string, string>;
+export type EditorReadIdentity = { accountId?: string; profileId?: string };
 export type EditorTransport = {
-  read(): Promise<EditorState>;
+  read(identity?: EditorReadIdentity): Promise<EditorState>;
   save(version: number, document: ProfileDocument, profileId: string): Promise<EditorState>;
   action(action: EditorAction, version: number, profileId: string): Promise<EditorState>;
 };
@@ -117,7 +118,7 @@ export class EditorCoordinator {
     if (!this.snapshot.conflict || this.disposed) return;
     const request = ++this.comparisonRequest;
     try {
-      const latest = await this.transport.read();
+      const latest = await this.transport.read({ profileId: this.snapshot.server.profileId });
       if (this.disposed || !this.snapshot.conflict || request !== this.comparisonRequest) return;
       if (latest.profileId !== this.snapshot.server.profileId || latest.username !== this.snapshot.server.username || latest.editVersion < this.snapshot.server.editVersion) {
         throw new EditorRequestError(502, "STALE_RESPONSE", "The server comparison was outdated. Refresh it again.");
@@ -150,11 +151,13 @@ export class EditorCoordinator {
     this.update({ saving: true });
     try {
       while (!this.disposed && this.snapshot.dirty && !Object.keys(this.snapshot.errors).length && !this.snapshot.conflict && !this.snapshot.problem) {
-        const valid = validateDraft(this.snapshot.local).document;
+        const submitted = this.snapshot.local;
+        const valid = validateDraft(submitted).document;
         if (!valid) break;
         const result = await this.transport.save(this.snapshot.server.editVersion, valid, this.snapshot.server.profileId);
         if (this.disposed) return;
-        this.accept(result, false);
+        // Accept server normalization only if no newer input arrived during the save.
+        this.accept(result, this.snapshot.local === submitted);
       }
     } catch (error) { await this.fail(error); }
     finally { this.update({ saving: false }); }
@@ -165,7 +168,7 @@ export class EditorCoordinator {
     // Compare identity and version before resuming a private write after expiry.
     if (this.snapshot.problem?.status === 401) {
       try {
-        const latest = await this.transport.read();
+        const latest = await this.transport.read({ profileId: this.snapshot.server.profileId });
         if (this.disposed) return false;
         if (latest.profileId !== this.snapshot.server.profileId || latest.username !== this.snapshot.server.username) {
           this.update({ problem: new EditorRequestError(401, "ACCOUNT_CHANGED", "Sign in to the original account to resume this draft. Your local input has not been sent to the other account.") });

@@ -8,6 +8,7 @@ import { appOrigin } from "@/server/http";
 import { readSitePage } from "@/server/site-page";
 import { PublicAnalytics } from "@/components/operations/public-analytics";
 import { reportUrl } from "@/domain/operations";
+import { readLastFmSnapshots } from "@/server/lastfm";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Home({ searchParams }: { searchParams: Promise<{ username?: string | string[] }> }) {
   const { domain, host, profile } = await readPage();
   if (profile) return <>
-    <ProfileView document={profile.document} username={profile.username} siteDomain={domain} media={profile.media} supportHref={reportUrl(profile.username, {}, domain)} fullViewport />
+    <ProfileView document={profile.document} username={profile.username} siteDomain={domain} media={profile.media}
+      supportHref={reportUrl(profile.username, {}, domain)} lastFmSnapshots={readLastFmSnapshots(profile.document.embeds)}
+      refreshLastFm fullViewport />
     <PublicAnalytics username={profile.username} domain={domain} />
   </>;
   if (host.kind === "app") redirect("/editor");

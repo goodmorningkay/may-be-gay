@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isValidUsername } from "@/domain/hosts";
 import { EditorRequestError, type EditorState } from "@/domain/editor";
 import { editorTransport, requestJson } from "./api";
@@ -18,16 +18,16 @@ export function EditorEntry({ accountId, siteDomain, initialUsername = "" }: { a
   const [problem, setProblem] = useState<EditorRequestError | null>(null);
   const [takenUsername, setTakenUsername] = useState<string | undefined>(undefined);
   const mounted = useRef(false);
-  async function load() {
+  const load = useCallback(async () => {
     setBusy(true); setProblem(null);
-    try { const data = await editorTransport.read(); if (mounted.current) { setState(data); setClaim(false); } }
+    try { const data = await editorTransport.read({ accountId }); if (mounted.current) { setState(data); setClaim(false); } }
     catch (error) {
       if (!mounted.current) return;
       if (error instanceof EditorRequestError && ["PROFILE_NOT_FOUND", "USERNAME_NOT_FOUND"].includes(error.code)) setClaim(true);
       else setProblem(error instanceof EditorRequestError ? error : new EditorRequestError(500, "REQUEST_FAILED", "Could not open your editor."));
     } finally { if (mounted.current) setBusy(false); }
-  }
-  useEffect(() => { mounted.current = true; const timer = setTimeout(() => { void load(); }, 0); return () => { mounted.current = false; clearTimeout(timer); }; }, []);
+  }, [accountId]);
+  useEffect(() => { mounted.current = true; const timer = setTimeout(() => { void load(); }, 0); return () => { mounted.current = false; clearTimeout(timer); }; }, [load]);
   async function submit(event: React.FormEvent) {
     event.preventDefault(); if (!isValidUsername(username)) return;
     setBusy(true); setProblem(null); setTakenUsername(undefined);
@@ -52,7 +52,7 @@ export function EditorEntry({ accountId, siteDomain, initialUsername = "" }: { a
         description={claim ? "Your username is fixed after you claim it. Your page starts as a private draft." : undefined}>
         {problem && <div role="status" className={chrome.error}>
           <p>{problem.code === "USERNAME_UNAVAILABLE" ? "That username is taken. Choose another." : problem.message}</p>
-          {problem.status === 401 && <a href="/sign-in?returnTo=%2Feditor" target="_blank" rel="noopener noreferrer">Sign in in a new tab</a>}
+          {(problem.status === 401 || problem.code === "ACCOUNT_CHANGED") && <a href="/sign-in?returnTo=%2Feditor" target="_blank" rel="noopener noreferrer">Sign in in a new tab</a>}
           {problem.code === "VERIFICATION_REQUIRED" && <a href="/verify-email">Verify your email</a>}
           {!claim && <button className={chrome.button} type="button" disabled={busy} onClick={() => void load()}>Retry loading editor</button>}
         </div>}

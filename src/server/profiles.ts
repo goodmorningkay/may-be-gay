@@ -6,6 +6,7 @@ import { getPublicMedia } from "@/server/media/service";
 import { isValidUsername } from "@/domain/hosts";
 import { getDatabase } from "@/server/db";
 import { profiles, profileRevisions, user, usernameClaims } from "@/server/db/schema";
+import { mergeProfileDocument } from "@/server/profile-documents";
 
 type PublishedProfile = {
   id: string;
@@ -40,6 +41,7 @@ async function readPublishedDocument(username: string): Promise<PublishedProfile
     username: usernameClaims.username,
     revisionId: profileRevisions.id,
     document: profileRevisions.document,
+    lastFmSettings: profileRevisions.lastFmSettings,
   }).from(usernameClaims)
     .innerJoin(user, eq(usernameClaims.ownerId, user.id))
     .innerJoin(profiles, eq(profiles.ownerId, user.id))
@@ -51,7 +53,8 @@ async function readPublishedDocument(username: string): Promise<PublishedProfile
 
   if (!published) return null;
   try {
-    return { ...published, document: getPublicDocument(published.document) };
+    const { lastFmSettings, ...profile } = published;
+    return { ...profile, document: mergeProfileDocument(getPublicDocument(profile.document), lastFmSettings) };
   } catch {
     // Malformed/unsupported stored snapshots must never reach a public renderer.
     return null;

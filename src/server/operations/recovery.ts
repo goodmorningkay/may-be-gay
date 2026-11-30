@@ -50,10 +50,13 @@ export async function setSuspension(tx: Transaction, ownerId: string, scope: "ac
 export async function detachAndRemoveMedia(tx: Transaction, ownerId: string, assetId: string) {
   const [profile] = await tx.select().from(profiles).where(eq(profiles.ownerId, ownerId)).for("update");
   if (profile) {
-    const [draft] = await tx.select().from(profileDrafts).where(eq(profileDrafts.profileId, profile.id)).for("update");
+    // Replay also runs against backups taken before newer profile columns existed.
+    const [draft] = await tx.select({ document: profileDrafts.document, editVersion: profileDrafts.editVersion })
+      .from(profileDrafts).where(eq(profileDrafts.profileId, profile.id)).for("update");
     // Read documents as well as references, so malformed/missing reference rows
     // cannot preserve a forbidden asset through a retained restore.
-    const revisions = await tx.select().from(profileRevisions).where(eq(profileRevisions.profileId, profile.id)).orderBy(profileRevisions.id);
+    const revisions = await tx.select({ id: profileRevisions.id, document: profileRevisions.document })
+      .from(profileRevisions).where(eq(profileRevisions.profileId, profile.id)).orderBy(profileRevisions.id);
     const affected = revisions.filter(r => {
       const parsed = profileDocumentSchema.safeParse(r.document);
       return !parsed.success || getProfileAssetIds(parsed.data).some(id => id.toLowerCase() === assetId.toLowerCase());

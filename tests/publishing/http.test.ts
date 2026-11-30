@@ -26,12 +26,23 @@ beforeEach(() => {
 describe("owner profile HTTP handlers", () => {
   it("returns only the agreed private draft shape with no-store and delegates the whole request to auth", async () => {
     const input = request("/api/profile", "GET");
+    input.headers.delete("x-editor-profile");
     const response = await GET(input);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual(state);
     expect(auth.requireUser).toHaveBeenCalledWith(input);
     expect(services.getProfileEditor).toHaveBeenCalledWith(principal);
+  });
+  it("forwards an explicit editor identity header on profile reads and rejects malformed values", async () => {
+    const bound = request("/api/profile", "GET");
+    expect((await GET(bound)).status).toBe(200);
+    expect(services.getProfileEditor).toHaveBeenCalledWith(principal, profileId);
+    const invalid = request("/api/profile", "GET");
+    invalid.headers.set("x-editor-profile", "not-a-uuid");
+    const rejected = await GET(invalid);
+    expect(rejected.status).toBe(400);
+    expect((await rejected.json()).error.code).toBe("EDITOR_IDENTITY_REQUIRED");
   });
   it("passes only session authority and validated full documents to save", async () => {
     const response = await PUT(request("/api/profile", "PUT", { expectedVersion: 3, document: defaultProfileDocument }));

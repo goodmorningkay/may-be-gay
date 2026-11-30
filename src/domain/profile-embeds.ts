@@ -4,11 +4,10 @@ import { contrastRatio } from "./profile-colors";
 export const maxProfileEmbeds = 6;
 export const maxEmbedUrlLength = 2048;
 
-const lastFmWidget = "https://lastfm-embed.vercel.app/api/currently-playing";
 const spotifyPlayer = "https://open.spotify.com/embed/";
 const minimumTextContrast = 4.5;
 
-export const profileEmbedFrameSources = [lastFmWidget, spotifyPlayer];
+export const profileEmbedFrameSources = [spotifyPlayer];
 
 type EmbedColors = { surface: string; ink: string };
 
@@ -16,7 +15,6 @@ export function resolveProfileEmbed(url: string, colors?: EmbedColors) {
   const lastFm = /^https:\/\/(?:www\.)?last\.fm\/(?:[a-z]{2}\/)?user\/([a-z][a-z0-9_-]{1,14})\/?$/i.exec(url);
   if (lastFm) {
     const username = lastFm[1];
-    const params = new URLSearchParams({ user: username, showTitle: "false" });
     let textColor: string | undefined;
     if (colors) {
       const { surface, ink } = colors;
@@ -24,18 +22,11 @@ export function resolveProfileEmbed(url: string, colors?: EmbedColors) {
       if (contrastRatio(ink, surface) < minimumTextContrast) {
         textColor = contrastRatio("#000000", surface) > contrastRatio("#ffffff", surface) ? "#000000" : "#ffffff";
       }
-      params.set("bgColor", surface);
-      params.set("textColor", textColor);
-      // Snoozeds uses urlColor for track metadata and the Now Playing label.
-      params.set("urlColor", textColor);
-      // Snoozeds keys its HTML cache by username and theme name, without the color overrides.
-      params.set("theme", `may-be-gay-${surface.slice(1).toLowerCase()}-${textColor.slice(1).toLowerCase()}`);
     }
     return {
       provider: "Last.fm" as const,
-      src: `${lastFmWidget}?${params}`,
+      username: username.toLowerCase(),
       href: `https://www.last.fm/user/${username}`,
-      height: 176,
       textColor,
     };
   }
@@ -52,13 +43,52 @@ export function resolveProfileEmbed(url: string, colors?: EmbedColors) {
   }
 }
 
+export const lastFmOptionsSchema = z.object({
+  artwork: z.boolean().optional(),
+  historyCount: z.number().int().min(0).max(5).optional(),
+}).strict();
+
 export const profileEmbedSchema = z.object({
   id: z.string().uuid(),
-  title: z.string().min(1, "Enter an embed title.").max(100).refine(value => value.trim().length > 0, "Enter an embed title."),
+  title: z.string().max(100),
   url: z.string().max(maxEmbedUrlLength).refine(
     value => Boolean(resolveProfileEmbed(value)),
     "Enter a Last.fm profile URL or a Spotify track, album, or playlist URL.",
   ),
-}).strict();
+  lastFm: lastFmOptionsSchema.optional(),
+}).strict().refine(
+  ({ url, title }) => resolveProfileEmbed(url)?.provider !== "Spotify" || title.trim().length > 0,
+  { path: ["title"], message: "Enter an embed title." },
+);
 
 export type ProfileEmbed = z.infer<typeof profileEmbedSchema>;
+
+export type LastFmTrack = {
+  title: string;
+  artist: string;
+  album: string;
+  url: string;
+  artworkUrl: string | null;
+};
+
+export type LastFmSnapshots = Record<string, {
+  stale: boolean;
+  nowPlaying: LastFmTrack | null;
+  recentTracks: LastFmTrack[];
+} | null>;
+
+export function lastFmEmbedKey(id: string, username: string) {
+  return `${id}:${username}`;
+}
+
+export function lastFmEmbeds(embeds: ProfileEmbed[] = []) {
+  return embeds.flatMap(embed => {
+    const source = resolveProfileEmbed(embed.url);
+    return source?.provider === "Last.fm" ? [{
+      key: lastFmEmbedKey(embed.id, source.username),
+      username: source.username,
+      artwork: embed.lastFm?.artwork ?? true,
+      showRecent: (embed.lastFm?.historyCount ?? 0) > 0,
+    }] : [];
+  });
+}

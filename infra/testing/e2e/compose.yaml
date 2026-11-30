@@ -38,17 +38,24 @@ services:
       NEXT_TELEMETRY_DISABLED: '1'
       HOSTNAME: 0.0.0.0
       E2E_FIXTURE: isolated-browser-acceptance
+      LASTFM_SERVICE_URL: http://lastfm:8080
     volumes: &volumes
       - ../../..:/work
       - mail:/private/mail
       - media:/private/media
       - service:/private/service
-    networks: [private]
+    networks: [private, lastfm]
     healthcheck:
       test: [CMD, node, -e, "require('http').get({host:'127.0.0.1',port:3000,path:'/',headers:{host:'may-be.localhost'}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 1s
       timeout: 3s
       retries: 60
+  lastfm:
+    image: ${E2E_IMAGE}
+    command: [node, /fixtures/lastfm-fixture.mjs]
+    volumes:
+      - ./lastfm-fixture.mjs:/fixtures/lastfm-fixture.mjs:ro
+    networks: [lastfm]
   caddy:
     image: caddy:2.11.9-alpine@sha256:0bbb055bda6793c999bde78b1b5ce3e89f829fb031af2cf50056ea1246559fee
     environment:
@@ -87,6 +94,8 @@ services:
     command: [node, node_modules/@playwright/test/cli.js, test]
 networks:
   private:
+    internal: true
+  lastfm:
     internal: true
 volumes:
   database:

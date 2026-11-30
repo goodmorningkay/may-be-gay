@@ -41,7 +41,12 @@ export function checked<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 const jsonBody = (body: unknown, profileId: string): RequestInit => ({ headers: { "content-type": "application/json", "x-editor-profile": profileId }, body: JSON.stringify(body) });
 export const editorTransport: EditorTransport = {
-  async read() { return checked(editorStateSchema, await requestJson("/api/profile")); },
+  async read(identity) {
+    const headers: Record<string, string> = {};
+    if (identity?.accountId) headers["x-account-id"] = identity.accountId;
+    if (identity?.profileId) headers["x-editor-profile"] = identity.profileId;
+    return checked(editorStateSchema, await requestJson("/api/profile", Object.keys(headers).length ? { headers } : {}));
+  },
   async save(expectedVersion, document, profileId) {
     return checked(editorStateSchema, await requestJson("/api/profile", { method: "PUT", ...jsonBody({ expectedVersion, document }, profileId) }));
   },

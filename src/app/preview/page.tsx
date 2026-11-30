@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ProfileView } from "@/components/profile-view";
 import { getSiteDomain } from "@/domain/hosts";
 import { getSession, requireUser } from "@/server/auth/session";
 import { assertAppHost } from "@/server/http";
 import { getProfilePreview } from "@/server/profile-editor";
+import { readLastFmSnapshots } from "@/server/lastfm";
 import Link from "next/link";
 import profileStyles from "@/components/profile-view.module.css";
 import chrome from "@/components/site-chrome.module.css";
 import styles from "./preview.module.css";
+import { SavedPreview } from "./saved-preview";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Private draft preview", robots: { index: false, follow: false } };
@@ -30,6 +31,8 @@ export default async function Preview() {
         <Link className={chrome.button} href="/editor">Return to editor</Link>
       </div>
     </aside>
-    <ProfileView document={profile.document} username={profile.username} siteDomain={getSiteDomain()} media={profile.media} />
+    <SavedPreview accountId={principal.userId} profileId={profile.profileId} document={profile.document}
+      username={profile.username} siteDomain={getSiteDomain()} media={profile.media}
+      initialSnapshots={readLastFmSnapshots(profile.document.embeds)} />
   </div>;
 }

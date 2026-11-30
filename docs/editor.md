@@ -108,8 +108,10 @@ only from ready owned assets. Every URL in that private media map is the
 same-origin authenticated `/api/media/[id]/content` path.
 
 `LivePreview` portals the renderer into an empty same-origin `srcdoc` iframe,
-copying the application's existing styles. Last.fm widgets load automatically once
-the URL and palette settle. Spotify players load when the editor user requests them. The real viewport
+copying the application's existing styles. The preview checks Last.fm through
+the authenticated draft API after the embed settings are saved, without reloading
+the editor. Each embed can show album artwork and the last three played
+tracks; the widget uses the profile's appearance settings. Spotify players load on request. The real viewport
 is 375 px or 960 px, so the renderer's responsive media queries work accurately
 instead of responding to the whole editor window. Its scroll region and title
 are accessible. A stylesheet observer is disconnected on unmount. Renderer links

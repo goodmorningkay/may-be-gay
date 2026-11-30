@@ -81,6 +81,7 @@
 .embedFields { min-width: 0; margin: 17px 0 0; padding: 12px; border: 1px solid var(--border-subtle); border-radius: var(--control-radius); }
 .embedFields legend { padding-inline: 4px; font-weight: 600; }
 .embedFields .sectionHeading { margin-top: 12px; }
+.embedFields .checkRow + .checkRow { margin-top: 8px; }
 .sectionFooter > .rowMeta { margin-inline-start: 12px; }
 
 .field { display: grid; gap: 8px; min-width: 0; }

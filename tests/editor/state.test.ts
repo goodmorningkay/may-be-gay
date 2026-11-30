@@ -83,6 +83,18 @@ describe("content helpers", () => {
 });
 
 describe("serialized editor saves", () => {
+  it("accepts a normalized Last.fm title once instead of autosaving the same draft again", async () => {
+    const { coordinator, transport } = harness();
+    const embed = { id: uuid2, title: "", url: "https://www.last.fm/user/example" };
+    coordinator.edit({ ...initial().document, embeds: [embed] });
+    vi.mocked(transport.save).mockImplementationOnce(async (version, document) => ({
+      ...initial(), editVersion: version + 1, document: { ...document, embeds: [{ ...embed, title: "last.fm" }] },
+    }));
+    expect(await coordinator.flush()).toBe(true);
+    expect(transport.save).toHaveBeenCalledTimes(1);
+    expect(coordinator.getSnapshot().local.embeds?.[0].title).toBe("last.fm");
+  });
+
   it("settles a save when JSONB and schema parsing return different property order", async () => {
     const { coordinator: c, transport } = harness();
     vi.mocked(transport.save).mockImplementationOnce(async (version, document) => ({ ...initial(), editVersion: version + 1,
@@ -181,6 +193,7 @@ describe("serialized editor saves", () => {
     edit(c, "private original draft"); await c.flush();
     setServer({ ...initial(), profileId: uuid2, username: "someone-else" });
     expect(await c.retry()).toBe(false);
+    expect(transport.read).toHaveBeenCalledWith({ profileId: uuid });
     expect(c.getSnapshot().problem?.code).toBe("ACCOUNT_CHANGED");
     expect(c.getSnapshot().local.bio).toBe("private original draft");
     expect(transport.save).toHaveBeenCalledTimes(1);

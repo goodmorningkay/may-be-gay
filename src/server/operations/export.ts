@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { Readable } from "node:stream";
-import { profileDocumentSchema } from "@/domain/profile";
+import { readStoredProfileDocument } from "@/server/profile-documents";
 import { getDatabase } from "@/server/db";
 import { media, profileDrafts, profileRevisions, profiles, usernameClaims } from "@/server/db/schema";
 import { mediaStorage } from "@/server/db/schema-media";
@@ -11,6 +11,10 @@ import { AppError } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
 import { assertPrincipal, lockOwner } from "./core";
 import { checkAccountIdentity, requireAccountIdentity } from "@/server/account-identity";
+
+function exportedDocument<T extends { document: unknown; lastFmSettings: unknown }>({ document, lastFmSettings, ...row }: T) {
+  return { ...row, document: readStoredProfileDocument(document, lastFmSettings) };
+}
 
 export function tarHeader(path: string, size: number) {
   if (!/^[a-zA-Z0-9/_.-]{1,99}$/.test(path) || path.startsWith("/") || path.split("/").some(s => s === ".." || s === ".") || !Number.isSafeInteger(size) || size < 0 || size > 1024 ** 3) throw new Error("EXPORT_PATH_OR_SIZE_INVALID");
@@ -49,13 +53,13 @@ export async function exportAccount(request: Request): Promise<Response> {
     checkAccountIdentity(p.userId, expectedAccountId);
     const [claim] = await tx.select({ username: usernameClaims.username }).from(usernameClaims).where(eq(usernameClaims.ownerId, p.userId));
     const [profile] = await tx.select({ id: profiles.id, currentRevisionId: profiles.currentRevisionId }).from(profiles).where(eq(profiles.ownerId, p.userId)).for("share");
-    const [draft] = profile ? await tx.select({ editVersion: profileDrafts.editVersion, document: profileDrafts.document }).from(profileDrafts).where(eq(profileDrafts.profileId, profile.id)) : [];
-    const revisions = profile ? await tx.select({ id: profileRevisions.id, number: profileRevisions.revisionNumber, document: profileRevisions.document, createdAt: profileRevisions.createdAt }).from(profileRevisions).where(eq(profileRevisions.profileId, profile.id)).limit(6) : [];
+    const [draft] = profile ? await tx.select({ editVersion: profileDrafts.editVersion, document: profileDrafts.document, lastFmSettings: profileDrafts.lastFmSettings }).from(profileDrafts).where(eq(profileDrafts.profileId, profile.id)) : [];
+    const revisions = profile ? await tx.select({ id: profileRevisions.id, number: profileRevisions.revisionNumber, document: profileRevisions.document, lastFmSettings: profileRevisions.lastFmSettings, createdAt: profileRevisions.createdAt }).from(profileRevisions).where(eq(profileRevisions.profileId, profile.id)).limit(6) : [];
     if (revisions.length > 5) throw new AppError(409, "EXPORT_HISTORY_BOUND", "Profile history needs maintenance before export.");
     const rows = await tx.select({ id: media.id, kind: media.kind, original: mediaStorage.original, display: mediaStorage.display, token: mediaStorage.token })
       .from(media).innerJoin(mediaStorage, eq(media.id, mediaStorage.assetId)).where(and(eq(media.ownerId, p.userId), eq(mediaStorage.ownerId, p.userId), eq(media.state, "ready"), eq(mediaStorage.state, "ready"), isNull(media.deletedAt))).orderBy(media.id).limit(1001);
     if (rows.length > 1000 || rows.reduce((n, r) => n + (r.original?.bytes ?? 0) + (r.kind === "image" ? r.display?.bytes ?? 0 : 0), 0) > 1024 ** 3) throw new AppError(413, "EXPORT_TOO_LARGE", "Contact support to arrange an export larger than 1 GiB.");
-    return { manifest: { formatVersion: 1, exportedAt: new Date().toISOString(), account: { email: p.email, username: claim?.username ?? null }, profile, draft: draft ? { ...draft, document: profileDocumentSchema.parse(draft.document) } : null, revisions: revisions.map(r => ({ ...r, document: profileDocumentSchema.parse(r.document) })), media: rows.map(r => ({ id: r.id, kind: r.kind, originalPath: r.original ? `media/${r.id}/original.${r.kind === "image" ? "webp" : "mp3"}` : null, displayPath: r.kind === "image" && r.display ? `media/${r.id}/display.webp` : null })), consistency: "Profile snapshot at export start. Each file is checked again for ownership and availability. Concurrent removal or interrupted download aborts the archive; retry a new export." }, rows };
+    return { manifest: { formatVersion: 1, exportedAt: new Date().toISOString(), account: { email: p.email, username: claim?.username ?? null }, profile, draft: draft ? exportedDocument(draft) : null, revisions: revisions.map(exportedDocument), media: rows.map(r => ({ id: r.id, kind: r.kind, originalPath: r.original ? `media/${r.id}/original.${r.kind === "image" ? "webp" : "mp3"}` : null, displayPath: r.kind === "image" && r.display ? `media/${r.id}/display.webp` : null })), consistency: "Profile snapshot at export start. Each file is checked again for ownership and availability. Concurrent removal or interrupted download aborts the archive; retry a new export." }, rows };
   });
   const started = Date.now();
   const check = () => { if (request.signal.aborted || Date.now() - started > 300000) throw new Error("EXPORT_ABORTED"); };

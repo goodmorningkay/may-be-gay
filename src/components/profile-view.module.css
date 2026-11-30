@@ -188,12 +188,29 @@
 .embeds { display: grid; align-items: start; gap: var(--link-gap); margin: var(--profile-gap) 0 0; padding: 0; list-style: none; }
 .embed { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere; }
 .embed h2 { margin: 14px 14px 0; font-size: 1.125rem; }
+.embed h2.lastFmTitle { margin-bottom: 12px; }
+.lastFmTitle a { color: inherit; text-underline-offset: .2em; }
 .embedActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 14px 12px; font-size: .875rem; }
 .embedActions button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
 .embedActions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: .2em; }
 .embedFrame { display: block; width: 100%; border: 0; background: white; color-scheme: light; }
-/* Keep the frame's light color scheme so Snoozeds' default canvas stays transparent. */
-.lastFmFrame { background: var(--surface); }
+.lastFmActivity { display: grid; gap: 8px; min-height: 24px; margin: 0 14px 14px; font-size: .875rem; }
+.lastFmActivity p { margin: 0; }
+.lastFmActivity ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lastFmTrack { display: flex; align-items: center; gap: 10px; }
+.lastFmTrack img { flex: none; border-radius: var(--radius); object-fit: cover; }
+.lastFmTrack a { color: inherit; font-weight: 700; text-underline-offset: .2em; }
+.lastFmWaveform { margin-inline-end: .4em; vertical-align: -.2em; }
+@media (prefers-reduced-motion: no-preference) {
+  .lastFmWaveform[data-playing] line { transform-box: view-box; transform-origin: center; animation: lastFmWaveform 900ms ease-in-out infinite alternate; }
+  .lastFmWaveform line:nth-child(4n + 1) { animation-delay: -160ms; }
+  .lastFmWaveform line:nth-child(4n + 2) { animation-delay: -500ms; }
+  .lastFmWaveform line:nth-child(4n + 3) { animation-delay: -700ms; }
+}
+@keyframes lastFmWaveform {
+  from { transform: scaleY(.35); }
+  to { transform: scaleY(1); }
+}
 .footer { display: grid; justify-items: center; gap: 3px; margin-top: var(--profile-gap); padding-block: 14px 0; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; text-align: center; }
 .attribution { margin: 0; }
 .footer a { display: inline-flex; align-items: center; min-height: 30px; color: inherit; text-underline-offset: .2em; }

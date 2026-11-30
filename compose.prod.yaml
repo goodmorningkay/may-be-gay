@@ -60,8 +60,8 @@ services:
       APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?APP_DATABASE_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./infra/postgres/bootstrap.sh:/docker-entrypoint-initdb.d/10-bootstrap.sh:ro
-      - ./infra/postgres/bootstrap.sql:/opt/may-be-gay/bootstrap.sql:ro
+      - ${POSTGRES_BOOTSTRAP_DIR:-./infra/postgres}/bootstrap.sh:/docker-entrypoint-initdb.d/10-bootstrap.sh:ro
+      - ${POSTGRES_BOOTSTRAP_DIR:-./infra/postgres}/bootstrap.sql:/opt/may-be-gay/bootstrap.sql:ro
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U postgres -d may_be_gay"]
       interval: 5s
@@ -91,7 +91,9 @@ services:
     build:
       context: .
       target: runner
-    environment: *runtime-environment
+    environment:
+      <<: *runtime-environment
+      LASTFM_SERVICE_URL: http://lastfm:8080
     volumes:
       - service_state:/app/var/service:ro
     depends_on:
@@ -107,7 +109,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
-    networks: [web, database]
+    networks: [web, database, lastfm]
     restart: unless-stopped
 
   worker:
@@ -138,6 +140,16 @@ services:
     networks: [web, database]
     restart: unless-stopped
 
+  lastfm:
+    logging: *bounded-logs
+    mem_limit: 128m
+    build: ./services/lastfm
+    env_file:
+      - path: ${LASTFM_ENV_FILE:-./secrets/lastfm.env}
+        required: false
+    networks: [lastfm]
+    restart: unless-stopped
+
   caddy:
     logging: *bounded-logs
     mem_limit: 128m
@@ -163,6 +175,7 @@ services:
 
 networks:
   web:
+  lastfm:
   database:
     internal: true
 
