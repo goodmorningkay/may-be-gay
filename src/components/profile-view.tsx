@@ -22,6 +22,7 @@ type ProfileViewProps = {
   supportHref?: string;
   fullViewport?: boolean;
   lastFmSnapshots?: Promise<LastFmSnapshots> | LastFmSnapshots;
+  refreshLastFm?: boolean;
 };
 
 function platformOrigin(siteDomain: string): string {
@@ -77,6 +78,7 @@ export function ProfileView({
   supportHref,
   fullViewport = false,
   lastFmSnapshots,
+  refreshLastFm = false,
 }: ProfileViewProps): React.JSX.Element {
   const profile = getPublicDocument(document);
   const origin = platformOrigin(siteDomain);
@@ -167,7 +169,7 @@ export function ProfileView({
                 lastFmSnapshots={source.provider === "Last.fm" ? lastFmSnapshots : undefined} />;
             })}
           </ul> : null}
-          {lastFmSnapshots instanceof Promise && <LastFmRefresh />}
+          {refreshLastFm && lastFmSnapshots instanceof Promise && <LastFmRefresh />}
 
           <footer className={styles.footer}>
             <p className={styles.attribution}>

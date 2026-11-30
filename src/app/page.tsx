@@ -42,7 +42,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ u
   const { domain, host, profile } = await readPage();
   if (profile) return <>
     <ProfileView document={profile.document} username={profile.username} siteDomain={domain} media={profile.media}
-      supportHref={reportUrl(profile.username, {}, domain)} lastFmSnapshots={readLastFmSnapshots(profile.document.embeds)} fullViewport />
+      supportHref={reportUrl(profile.username, {}, domain)} lastFmSnapshots={readLastFmSnapshots(profile.document.embeds)}
+      refreshLastFm fullViewport />
     <PublicAnalytics username={profile.username} domain={domain} />
   </>;
   if (host.kind === "app") redirect("/editor");

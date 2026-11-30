@@ -279,3 +279,56 @@ test("a retained editor cannot overwrite a different account after session switc
   expect((await state(context)).document).toEqual(initialB.document);
   await switcher.close();
 });
+
+test("saved preview refreshes and initial editor retries stay bound to the opening account", async ({ page, context, expectedErrors }) => {
+  expectedErrors.push(/^Console: Failed to load resource: (the server responded with a status of (404|409)|net::ERR_FAILED).*\[https:\/\/app\.may-be\.localhost\/api\/profile(\?view=listening)?\]$/);
+  const suffix = randomBytes(3).toString("hex");
+  const a = await account(page, `bound-a-${suffix}`);
+  const initialA = await state(context);
+  const seeded = await context.request.put(`${app}/api/profile`, {
+    headers: { origin: app, "x-editor-profile": initialA.profileId },
+    data: {
+      expectedVersion: initialA.editVersion,
+      document: {
+        ...initialA.document,
+        displayName: "Account A preview",
+        embeds: [{ id: crypto.randomUUID(), title: "", url: "https://www.last.fm/user/Petra1999", lastFm: { artwork: false } }],
+      },
+    },
+  });
+  expect(seeded.status()).toBe(200);
+
+  const preview = await context.newPage();
+  await preview.goto(`${app}/preview`);
+  await expect(preview.getByRole("heading", { name: "Account A preview" })).toBeVisible();
+  await expect(preview.getByRole("link", { name: "Last.fm fixture" })).toBeVisible();
+
+  const retryTab = await context.newPage();
+  await retryTab.route("**/api/profile", route => route.abort("failed"));
+  await retryTab.goto(`${app}/editor`);
+  await expect(retryTab.getByRole("button", { name: "Retry loading editor", exact: true })).toBeVisible();
+  await retryTab.unroute("**/api/profile");
+
+  const switcher = await context.newPage();
+  await context.request.post(`${app}/api/auth/sign-out`, { headers: { origin: app }, data: {} });
+  const b = await account(switcher, `bound-b-${suffix}`);
+
+  const previewRefresh = preview.waitForResponse(response => response.url().endsWith("/api/profile?view=listening"));
+  await preview.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const previewResponse = await previewRefresh;
+  expect(previewResponse.status()).toBe(409);
+  expect((await previewResponse.json()).error.code).toBe("ACCOUNT_CHANGED");
+  await expect(preview.getByRole("heading", { name: "Account A preview" })).toBeVisible();
+  await expect(preview.getByText(`@${a.username}`)).toBeVisible();
+  await expect(preview.getByText(`@${b.username}`)).toHaveCount(0);
+
+  const retryResponsePromise = retryTab.waitForResponse(response => response.url().endsWith("/api/profile") && response.request().method() === "GET");
+  await retryTab.getByRole("button", { name: "Retry loading editor", exact: true }).click();
+  const retryResponse = await retryResponsePromise;
+  expect(retryResponse.status()).toBe(409);
+  expect((await retryResponse.json()).error.code).toBe("ACCOUNT_CHANGED");
+  await expect(retryTab.getByText(/Sign in to the account that opened this page/i)).toBeVisible();
+  await expect(retryTab.getByText(`${b.username}.may-be.localhost`)).toHaveCount(0);
+
+  await Promise.all([preview.close(), retryTab.close(), switcher.close()]);
+});

@@ -12,6 +12,9 @@ export async function GET(request: Request) {
       const state = await getProfileEditor(principal, requireEditorIdentity(request));
       return apiJson(await readLastFmSnapshots(state.document.embeds) ?? {});
     }
+    if (request.headers.has("x-editor-profile")) {
+      return apiJson(await getProfileEditor(principal, requireEditorIdentity(request)));
+    }
     return apiJson(await getProfileEditor(principal));
   }
   catch (error) { return apiError(error); }

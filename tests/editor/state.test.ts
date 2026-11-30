@@ -193,6 +193,7 @@ describe("serialized editor saves", () => {
     edit(c, "private original draft"); await c.flush();
     setServer({ ...initial(), profileId: uuid2, username: "someone-else" });
     expect(await c.retry()).toBe(false);
+    expect(transport.read).toHaveBeenCalledWith({ profileId: uuid });
     expect(c.getSnapshot().problem?.code).toBe("ACCOUNT_CHANGED");
     expect(c.getSnapshot().local.bio).toBe("private original draft");
     expect(transport.save).toHaveBeenCalledTimes(1);

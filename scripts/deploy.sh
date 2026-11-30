@@ -13,7 +13,7 @@ set -euo pipefail
 # `deploy`, `/opt/may-be-gay`, Bitwarden `bws-agent` fallback, and
 # `https://app.may-be.gay/api/health`). Self-hosters should adjust it for their own server.
 # Release sources live under releases/; current points to the active Compose file.
-# Keep .env.production and secrets/ in the deploy root, and retain releases used by bind mounts.
+# Keep .env.production, secrets/, and infra/postgres/ in the deploy root; retain releases used by other bind mounts.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -109,6 +109,14 @@ read -ra build_services <<< "$4"
 read -ra up_services <<< "$5"
 exec 9>"$root/deploy.lock"
 flock 9
+
+export POSTGRES_BOOTSTRAP_DIR="$root/infra/postgres"
+install -d "$POSTGRES_BOOTSTRAP_DIR"
+for file in bootstrap.sh bootstrap.sql; do
+  if [[ -f "$release/infra/postgres/$file" ]] && ! cmp -s "$release/infra/postgres/$file" "$POSTGRES_BOOTSTRAP_DIR/$file" 2>/dev/null; then
+    cp "$release/infra/postgres/$file" "$POSTGRES_BOOTSTRAP_DIR/$file"
+  fi
+done
 
 compose=(docker compose --project-name may-be-gay --env-file "$root/.env.production")
 active="$root"
