@@ -82,7 +82,7 @@ serializes admin cross-target changes and guarantees journal commit ordering.
 Non-admin profile/media services retain their owner-first order. Quota changes
 lock target owner then service_settings then account_quota, matching uploads.
 Settings changes lock the actor before service_settings. Admission locks settings
-before *creating* a new user, never an existing owning user. Report queue capacity
+before _creating_ a new user, never an existing owning user. Report queue capacity
 uses separate `(740302,2)` after its owner/profile shared lock; click cardinality
 uses a profile-scoped hash advisory lock after its shared owner/profile lock.
 
@@ -99,24 +99,24 @@ no-store; admin/account auth errors also supply `links.signIn` and
 `links.security`. Unexpected errors are redacted. No HTTP journal/replay route
 exists. All private pages are force-dynamic/noindex.
 
-| Host | Method/path | Input/result |
-| --- | --- | --- |
-| app | GET `/admin` | Accessible responsive reports/accounts/invitations/settings/audit console; recent password and successful 2FA required. |
-| app | GET `/api/admin/reports` | `state=open|reviewing|resolved|dismissed`, optional UUID `id`, `offset=0..10000`, `limit=1..50` (default 25). Queue omits private report details/contact. Exact-ID detail read includes them for follow-up. |
-| app | GET `/api/admin/accounts` | Optional `q` (100 characters), same bounded pagination. Email/username search, verification/role, account/profile state, publication pointer and quota only. |
-| app | GET `/api/admin/invites` | Same pagination. Recipient, expiry, used/revoked state, never tokens/hashes. |
-| app | GET `/api/admin/settings` | Registration mode, uploads pause, account and total storage caps. Default singleton values when absent. |
-| app | GET `/api/admin/audit` | Same pagination. Attributed action/subject/time, no private payload projection. |
-| app | POST `/api/admin/actions` | Strict discriminated action, maximum 4096 bytes; documented below. |
-| app | GET `/account` | Owner account tools, editor/security/analytics links, export and deliberate deletion. |
-| app | GET `/account/analytics` | Owner daily UTC aggregates and per-link daily counts for 30 days, limitations displayed. |
-| app | GET `/api/account/analytics` | `{days:[{day,views,clicks}],links:[{day,linkId,clicks}],limitations}` for session owner only. No submitted owner ID. |
-| app | POST `/api/account/export` | Empty body, `x-account-id` rendered-identity precondition, no owner/path body parameters; downloadable streaming `.tar`. Actual recent password assurance and exact app Origin required. The account UI uses a same-origin JavaScript fetch. GET is deliberately unavailable. |
-| app | POST `/api/account/delete` | At most 256 bytes, exactly `{confirmation:"DELETE MY ACCOUNT"}`, plus `x-account-id` rendered-identity precondition. Recent owner authentication, actual password assurance, session-derived owner. 202 reports queued cleanup, not completed physical deletion. |
-| apex | GET `/support` | Accessible public form, optional encoded username/linkId/mediaId target. Native POST fallback works without JS. No app cookie dependency. |
-| apex | POST `/api/reports` | JSON or native URL-encoded form, at most 4096 bytes. Always generic receipt/errors with no private target enumeration. Native form returns minimal static HTML with no reflected fields. |
-| profile | POST `/api/metrics` | At most 256 bytes, exactly `{event:"view"}` or `{event:"click",linkId:UUID}`. Profile derives from validated Host; mandatory exact HTTPS profile Origin. No app session lookup. 204 on accepted/ignored events; generic 400 on invalid/unavailable requests. |
-| apex | GET `/privacy`, `/terms`, `/rules` | Configurable honest development drafts and current behavior; no invented approved legal terms. |
+| Host    | Method/path                        | Input/result                                                                                                                                                                                                                                                                  |
+| ------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| app     | GET `/admin`                       | Accessible responsive reports/accounts/invitations/settings/audit console; recent password and successful 2FA required.                                                                                                                                                       |
+| app     | GET `/api/admin/reports`           | `state=open                                                                                                                                                                                                                                                                   | reviewing | resolved | dismissed`, optional UUID `id`, `offset=0..10000`, `limit=1..50` (default 25). Queue omits private report details/contact. Exact-ID detail read includes them for follow-up. |
+| app     | GET `/api/admin/accounts`          | Optional `q` (100 characters), same bounded pagination. Email/username search, verification/role, account/profile state, publication pointer and quota only.                                                                                                                  |
+| app     | GET `/api/admin/invites`           | Same pagination. Recipient, expiry, used/revoked state, never tokens/hashes.                                                                                                                                                                                                  |
+| app     | GET `/api/admin/settings`          | Registration mode, uploads pause, account and total storage caps. Default singleton values when absent.                                                                                                                                                                       |
+| app     | GET `/api/admin/audit`             | Same pagination. Attributed action/subject/time, no private payload projection.                                                                                                                                                                                               |
+| app     | POST `/api/admin/actions`          | Strict discriminated action, maximum 4096 bytes; documented below.                                                                                                                                                                                                            |
+| app     | GET `/account`                     | Owner account tools, editor/security/analytics links, export and deliberate deletion.                                                                                                                                                                                         |
+| app     | GET `/account/analytics`           | Owner daily UTC aggregates and per-link daily counts for 30 days, limitations displayed.                                                                                                                                                                                      |
+| app     | GET `/api/account/analytics`       | `{days:[{day,views,clicks}],links:[{day,linkId,clicks}],limitations}` for session owner only. No submitted owner ID.                                                                                                                                                          |
+| app     | POST `/api/account/export`         | Empty body, `x-account-id` rendered-identity precondition, no owner/path body parameters; downloadable streaming `.tar`. Actual recent password assurance and exact app Origin required. The account UI uses a same-origin JavaScript fetch. GET is deliberately unavailable. |
+| app     | POST `/api/account/delete`         | At most 256 bytes, exactly `{confirmation:"DELETE MY ACCOUNT"}`, plus `x-account-id` rendered-identity precondition. Recent owner authentication, actual password assurance, session-derived owner. 202 reports queued cleanup, not completed physical deletion.              |
+| apex    | GET `/support`                     | Accessible public form, optional encoded username/linkId/mediaId target. Native POST fallback works without JS. No app cookie dependency.                                                                                                                                     |
+| apex    | POST `/api/reports`                | JSON or native URL-encoded form, at most 4096 bytes. Always generic receipt/errors with no private target enumeration. Native form returns minimal static HTML with no reflected fields.                                                                                      |
+| profile | POST `/api/metrics`                | At most 256 bytes, exactly `{event:"view"}` or `{event:"click",linkId:UUID}`. Profile derives from validated Host; mandatory exact HTTPS profile Origin. No app session lookup. 204 on accepted/ignored events; generic 400 on invalid/unavailable requests.                  |
+| apex    | GET `/privacy`, `/terms`, `/rules` | Configurable honest development drafts and current behavior; no invented approved legal terms.                                                                                                                                                                                |
 
 `POST /api/admin/actions` accepts these exact shapes (unknown fields fail):
 
@@ -279,15 +279,20 @@ integer and exclusive; rows return strictly ascending. Replay accepts at most
 
 ```ts
 type RecoveryRecord = {
-  sequence: number; // positive safe integer, monotonic; rollback gaps allowed
-  version: 1;
-  createdAt: string; // ISO UTC datetime
-  payload:
-    | {action:"delete-account";ownerId:string}
-    | {action:"account-suspension";ownerId:string;suspended:boolean}
-    | {action:"profile-suspension";ownerId:string;profileId:string;suspended:boolean}
-    | {action:"remove-media";ownerId:string;assetId:string};
-};
+    sequence: number // positive safe integer, monotonic; rollback gaps allowed
+    version: 1
+    createdAt: string // ISO UTC datetime
+    payload:
+        | { action: 'delete-account'; ownerId: string }
+        | { action: 'account-suspension'; ownerId: string; suspended: boolean }
+        | {
+              action: 'profile-suspension'
+              ownerId: string
+              profileId: string
+              suspended: boolean
+          }
+        | { action: 'remove-media'; ownerId: string; assetId: string }
+}
 ```
 
 No reporter contact, email, password, reason/details, storage credential/key or

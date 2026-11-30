@@ -171,7 +171,7 @@ and address headers are removed before invoking Better Auth.
   strict schema and persistent rate checks. This renews password assurance only,
   never second-factor assurance. No callback fields are accepted.
 - POST `/api/auth/sign-up/email`: `{ name, email, password, inviteToken?,
-  callbackURL? }`. Public mode accepts signup without an invitation. Invitation
+callbackURL? }`. Public mode accepts signup without an invitation. Invitation
   mode requires `inviteToken`. Acceptance returns 202.
 - POST auth endpoints allowed: `/sign-in/email`, `/sign-out`,
   `/send-verification-email`, `/request-password-reset`, `/reset-password`,
@@ -251,7 +251,11 @@ process with direct database authority, never an HTTP-accessible action.
 `kind=email`, `payloadVersion=1`, payload:
 
 ```json
-{ "template": "verification|recovery|invite", "to": "normalized@example.invalid", "url": "https://app.<SITE_DOMAIN>/..." }
+{
+    "template": "verification|recovery|invite",
+    "to": "normalized@example.invalid",
+    "url": "https://app.<SITE_DOMAIN>/..."
+}
 ```
 
 Enqueue is idempotent on the SHA-256 of the canonical validated payload. Jobs

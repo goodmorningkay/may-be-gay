@@ -49,8 +49,7 @@ the checks service runs operational checks every minute. The migration service r
 
 Open `https://may-be.localhost` for the landing page and
 `https://app.may-be.localhost` for sign-in and the editor. Profile addresses use
-`https://<username>.may-be.localhost`; missing/unpublished profiles must return
-404. A fresh database has no published pages. The integration tests own their
+`https://<username>.may-be.localhost`; missing/unpublished profiles must return 404. A fresh database has no published pages. The integration tests own their
 fixtures and verify independent profile hosts. Registration requires an
 email-bound invitation and verification. Follow [accounts.md](accounts.md) for
 the explicitly enabled local bootstrap CLI and private mail-outbox workflow.
@@ -150,19 +149,19 @@ container receives the runtime `DATABASE_URL` and application configuration;
 the migration container receives `MIGRATION_DATABASE_URL`. No secret uses a
 `NEXT_PUBLIC_` variable.
 
-| Key | Purpose |
-| --- | --- |
-| `SITE_DOMAIN` | Bare domain, without scheme/port/path. Application default: `may-be.gay`; local Compose/example: `may-be.localhost`. |
-| `DATABASE_URL` | Runtime connection as `may_be_app`. |
-| `MIGRATION_DATABASE_URL` | DDL connection as `may_be_migrator`, used by `scripts/migrate.ts`. |
-| `POSTGRES_PASSWORD` | Local cluster administrator password. |
-| `MIGRATION_DATABASE_PASSWORD` | Local bootstrap password for the migration role. Must match its URL. |
-| `APP_DATABASE_PASSWORD` | Local bootstrap password for the runtime role. Must match its URL. |
-| `BETTER_AUTH_SECRET` | Explicit authentication secret; local Compose uses a deliberately dummy value. |
-| `MAIL_TRANSPORT`, `MAIL_OUTBOX_DIR` | Private local mail delivery for development. |
-| `MEDIA_STORAGE`, `MEDIA_LOCAL_ROOT` | Private local media storage for development. |
-| `SERVICE_CLOSED_FILE` | Required in production; share the absolute marker path and volume with app, worker and restore. Its presence keeps the service closed. |
-| `BACKUP_WORK_ROOT` | Explicit persistent private recovery workspace in production; contains retention restart checkpoints. |
+| Key                                 | Purpose                                                                                                                                |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_DOMAIN`                       | Bare domain, without scheme/port/path. Application default: `may-be.gay`; local Compose/example: `may-be.localhost`.                   |
+| `DATABASE_URL`                      | Runtime connection as `may_be_app`.                                                                                                    |
+| `MIGRATION_DATABASE_URL`            | DDL connection as `may_be_migrator`, used by `scripts/migrate.ts`.                                                                     |
+| `POSTGRES_PASSWORD`                 | Local cluster administrator password.                                                                                                  |
+| `MIGRATION_DATABASE_PASSWORD`       | Local bootstrap password for the migration role. Must match its URL.                                                                   |
+| `APP_DATABASE_PASSWORD`             | Local bootstrap password for the runtime role. Must match its URL.                                                                     |
+| `BETTER_AUTH_SECRET`                | Explicit authentication secret; local Compose uses a deliberately dummy value.                                                         |
+| `MAIL_TRANSPORT`, `MAIL_OUTBOX_DIR` | Private local mail delivery for development.                                                                                           |
+| `MEDIA_STORAGE`, `MEDIA_LOCAL_ROOT` | Private local media storage for development.                                                                                           |
+| `SERVICE_CLOSED_FILE`               | Required in production; share the absolute marker path and volume with app, worker and restore. Its presence keeps the service closed. |
+| `BACKUP_WORK_ROOT`                  | Explicit persistent private recovery workspace in production; contains retention restart checkpoints.                                  |
 
 The example passwords and Compose fallbacks are **public, local-only values**.
 Production must supply unique secret values through a separate secret delivery
@@ -258,6 +257,7 @@ docker compose -p may-be-dev-media-test -f compose.yaml -f compose.dev.yaml -f i
 docker compose -p may-be-dev-media-test -f compose.yaml -f compose.dev.yaml -f infra/testing/dev-media.compose.yaml run --rm --no-deps worker node --conditions=react-server --import tsx scripts/dev-media-smoke.ts
 docker compose -p may-be-dev-media-test -f compose.yaml -f compose.dev.yaml -f infra/testing/dev-media.compose.yaml down --volumes
 ```
+
 Vitest runs in Node with the `@` import alias and a test-only no-op for
 `server-only`; Next still enforces the actual server-only boundary in builds.
 The test include patterns cover `src/**/*.test.{ts,tsx}` and
@@ -281,12 +281,12 @@ Creating the test DB is a one-time operation; omit CREATE on reruns.
 The example above runs the foundation PostgreSQL suite. Create separately named
 migrator-owned databases and apply the same bootstrap grants for the feature suites:
 
-| Environment variable | Separate disposable database |
-| --- | --- |
-| `ACCOUNTS_TEST_DATABASE_URL` | `accounts_test` |
+| Environment variable                                         | Separate disposable database                             |
+| ------------------------------------------------------------ | -------------------------------------------------------- |
+| `ACCOUNTS_TEST_DATABASE_URL`                                 | `accounts_test`                                          |
 | `TEST_PROFILE_DATABASE_URL`, `TEST_PROFILE_APP_DATABASE_URL` | `profiles_test`, migrator and runtime roles respectively |
-| `TEST_MEDIA_DATABASE_URL` | `media_test` |
-| `OPERATIONS_TEST_DATABASE_URL` | `operations_test` |
+| `TEST_MEDIA_DATABASE_URL`                                    | `media_test`                                             |
+| `OPERATIONS_TEST_DATABASE_URL`                               | `operations_test`                                        |
 
 GitHub Actions has three jobs. The application job creates all five test databases,
 checks empty migrations and replay, runtime grants, typecheck, lint, tests, build,
@@ -318,25 +318,25 @@ Verified against the official npm registry and project documentation on
 10 November 2026. Dependencies have exact pins; the lockfile also fixes
 transitive resolution and integrity hashes.
 
-| Package | Version |
-| --- | --- |
-| next / eslint-config-next | 16.4.6 |
-| react / react-dom | 19.3.1 |
-| typescript | 5.9.3 |
-| drizzle-orm | 0.45.4 |
-| drizzle-kit | 0.31.11 |
-| postgres (Postgres.js driver) | 4.1.0 |
-| better-auth | 1.7.19 |
-| zod | 4.6.7 |
-| server-only | 0.0.1 |
-| vitest | 5.1.0 |
-| tsx | 4.23.15 |
-| eslint | 9.39.5 |
-| @types/node | 22.20.5 |
-| @types/react / @types/react-dom | 19.3.0 |
-| sharp | 0.35.5 |
-| @aws-sdk/client-s3 | 3.1165.0 |
-| @playwright/test | 1.65.0 |
+| Package                         | Version  |
+| ------------------------------- | -------- |
+| next / eslint-config-next       | 16.4.6   |
+| react / react-dom               | 19.3.1   |
+| typescript                      | 5.9.3    |
+| drizzle-orm                     | 0.45.4   |
+| drizzle-kit                     | 0.31.11  |
+| postgres (Postgres.js driver)   | 4.1.0    |
+| better-auth                     | 1.7.19   |
+| zod                             | 4.6.7    |
+| server-only                     | 0.0.1    |
+| vitest                          | 5.1.0    |
+| tsx                             | 4.23.15  |
+| eslint                          | 9.39.5   |
+| @types/node                     | 22.20.5  |
+| @types/react / @types/react-dom | 19.3.0   |
+| sharp                           | 0.35.5   |
+| @aws-sdk/client-s3              | 3.1165.0 |
+| @playwright/test                | 1.65.0   |
 
 Next supports Node >=20.9; this project standardizes on the available Node 22.
 Vitest 5 requires Node >=22.12. TypeScript 5.9.3 keeps compatibility with Next's

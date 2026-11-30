@@ -1,36 +1,38 @@
 .dark {
-  --surface: var(--site-background);
-  --control: #252525;
-  --border-subtle: #333;
-  --border-control: #4c4c4c;
-  --text-primary: #fafafa;
-  --text-secondary: #b8b8b8;
-  --silver: #c6c6c6;
-  --accent-white: #f2f2f2;
-  --control-radius: 10px;
-  --display-font: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --mono-font: "IBM Plex Mono", ui-monospace, monospace;
-  color-scheme: dark;
-  color: var(--text-primary);
-  background: var(--surface);
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    --surface: var(--site-background);
+    --control: #252525;
+    --border-subtle: #333;
+    --border-control: #4c4c4c;
+    --text-primary: #fafafa;
+    --text-secondary: #b8b8b8;
+    --silver: #c6c6c6;
+    --accent-white: #f2f2f2;
+    --control-radius: 10px;
+    --display-font: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --mono-font: 'IBM Plex Mono', ui-monospace, monospace;
+    color-scheme: dark;
+    color: var(--text-primary);
+    background: var(--surface);
+    font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 }
 
 .wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: inherit;
-  font: 700 22px / 28px var(--display-font);
-  letter-spacing: -1.02px;
-  text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: inherit;
+    font: 700 22px / 28px var(--display-font);
+    letter-spacing: -1.02px;
+    text-decoration: none;
 }
 
 .brandMark {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: url("./homepage/assets/sparkle.svg") center top 3px no-repeat,
-    url("./homepage/assets/pride.svg") center top 24px no-repeat var(--silver);
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background:
+        url('./homepage/assets/sparkle.svg') center top 3px no-repeat,
+        url('./homepage/assets/pride.svg') center top 24px no-repeat
+            var(--silver);
 }

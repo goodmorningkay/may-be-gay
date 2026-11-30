@@ -1,1 +1,7 @@
-export const reportReasons = ["harassment", "impersonation", "unsafe-link", "copyright", "other"] as const;
+export const reportReasons = [
+    'harassment',
+    'impersonation',
+    'unsafe-link',
+    'copyright',
+    'other',
+] as const

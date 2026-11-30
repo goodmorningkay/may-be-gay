@@ -8,23 +8,23 @@ The profile workstream provides a validated versioned document, owned draft/publ
 
 The original fields listed below remain required. Additive v1 fields described below are optional so old stored snapshots parse without modification and retain their appearance. Empty strings are allowed where the minimum is zero; there are no implicit defaults during parsing. All objects are strict: unknown fields at document, theme or link level fail validation rather than being stripped. Strings are preserved, with no trimming, coercion or truncation. Zod's string lengths use JavaScript UTF-16 code units.
 
-| Field | Constraint |
-| --- | --- |
-| `schemaVersion` | Literal number `1`; other versions fail and need an explicit future migration. |
-| `displayName` | String, 1–80. |
-| `pronouns` | String, 0–50. |
-| `bio` | String, 0–500. |
-| `links` | Ordered array, 0–30 entries. |
-| `links[].id` | UUID string, unique across all links, including hidden links. UUID case does not bypass uniqueness; original spelling is preserved. |
-| `links[].label` | String, 1–100. |
-| `links[].url` | Complete HTTP/HTTPS navigation URL, at most 2,048 UTF-16 code units, subject to the rules below. |
-| `links[].visible` | Boolean. |
-| `theme.preset` | `paper`, `midnight`, `blush`, `forest`, `sunset`, `ocean`. |
-| `theme.layout` | `stack` or `split`. |
-| `theme.font` | `sans`, `serif` or `mono`, using installed system fonts only. |
-| `pageTitle` | String, 0–100. |
-| `pageDescription` | String, 0–200. |
-| `allowIndexing` | Boolean; false in defaults and demo. This is metadata intent, not access control. |
+| Field             | Constraint                                                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`   | Literal number `1`; other versions fail and need an explicit future migration.                                                      |
+| `displayName`     | String, 1–80.                                                                                                                       |
+| `pronouns`        | String, 0–50.                                                                                                                       |
+| `bio`             | String, 0–500.                                                                                                                      |
+| `links`           | Ordered array, 0–30 entries.                                                                                                        |
+| `links[].id`      | UUID string, unique across all links, including hidden links. UUID case does not bypass uniqueness; original spelling is preserved. |
+| `links[].label`   | String, 1–100.                                                                                                                      |
+| `links[].url`     | Complete HTTP/HTTPS navigation URL, at most 2,048 UTF-16 code units, subject to the rules below.                                    |
+| `links[].visible` | Boolean.                                                                                                                            |
+| `theme.preset`    | `paper`, `midnight`, `blush`, `forest`, `sunset`, `ocean`.                                                                          |
+| `theme.layout`    | `stack` or `split`.                                                                                                                 |
+| `theme.font`      | `sans`, `serif` or `mono`, using installed system fonts only.                                                                       |
+| `pageTitle`       | String, 0–100.                                                                                                                      |
+| `pageDescription` | String, 0–200.                                                                                                                      |
+| `allowIndexing`   | Boolean; false in defaults and demo. This is metadata intent, not access control.                                                   |
 
 Links must begin with `http://` or `https://` (case-insensitive), have a valid URL hostname, and contain no credentials, raw whitespace, C0/C1 controls, DEL or backslashes. Even empty userinfo (`https://@example.com`) is rejected. Relative URLs and other schemes are rejected. Percent-encoded path/query text is allowed; validation does not decode and rewrite authored destinations. Parsed URLs are used only for validation and visible destination-host text. Nothing resolves, fetches, previews or proxies the destination server-side. This is navigation validation, not a claim that a destination is trustworthy.
 
@@ -37,17 +37,13 @@ Always use this projection before JSON/RSC serialization or passing data into cl
 ## Renderer usage
 
 ```tsx
-import { ProfileView } from "@/components/profile-view";
-import { createExampleProfile, getPublicDocument } from "@/domain/profile";
+import { ProfileView } from '@/components/profile-view'
+import { createExampleProfile, getPublicDocument } from '@/domain/profile'
 
 // Demonstration only; a public route must select an actual published revision.
-const document = getPublicDocument(createExampleProfile());
+const document = getPublicDocument(createExampleProfile())
 
-<ProfileView
-  document={document}
-  username="example"
-  siteDomain="may-be.gay"
-/>;
+;<ProfileView document={document} username="example" siteDomain="may-be.gay" />
 ```
 
 `ProfileView({ document, username, siteDomain, media? })` renders a `main` landmark, so do not nest it inside another `main`. It has no client directive, hooks, event handlers, auth/session imports or database access. Its optional music child is a small client component with native controls as a no-JavaScript fallback. Its adjacent CSS module contains all appearance rules. It validates again before rendering, including when TypeScript has been bypassed.
@@ -62,14 +58,14 @@ The frame policy only permits the configured third-party endpoints. Spotify and 
 
 ## Appearance and accessibility
 
-| Preset | Direction |
-| --- | --- |
-| `paper` | Warm paper, dark neutral ink, restrained green accent, small corners. |
+| Preset     | Direction                                                                   |
+| ---------- | --------------------------------------------------------------------------- |
+| `paper`    | Warm paper, dark neutral ink, restrained green accent, small corners.       |
 | `midnight` | Dark navy, pale ink and blue accents, medium corners, dark native controls. |
-| `blush` | Soft rose, plum ink, generous rounded corners. |
-| `forest` | Sage and off-white, deep green ink, crisp corners. |
-| `sunset` | Apricot, warm brown ink, rust accent, softened corners. |
-| `ocean` | Cool blue, slate ink, blue accent, pill-like link corners. |
+| `blush`    | Soft rose, plum ink, generous rounded corners.                              |
+| `forest`   | Sage and off-white, deep green ink, crisp corners.                          |
+| `sunset`   | Apricot, warm brown ink, rust accent, softened corners.                     |
+| `ocean`    | Cool blue, slate ink, blue accent, pill-like link corners.                  |
 
 The stacked layout centres identity above a bounded link column. The split layout puts identity and links side by side from 48rem viewport width, collapsing to the same single-column reading order below that. All three font choices work with every preset and layout. Long names, bios and link labels wrap; authored line breaks are retained. There are no external fonts. Optional owned images are resolved from the media map, never an authored URL.
 
@@ -87,17 +83,17 @@ Optional fields are preserved only when supplied; parsing adds no new defaults t
 legacy snapshots. Old revision read/restore uses the same schema and appearance.
 All objects remain strict; there is no arbitrary CSS/JS/HTML or remote-URL field.
 
-| Field | Constraint / absent behavior |
-| --- | --- |
-| `contact` | `{ email }`, null or absent. Explicit public email, max 254, validated without URI header/control injection. Never copied from account login email. |
-| `avatarAssetId`, `backgroundAssetId` | UUID, null or absent. Owned ready images, validated again server-side. |
-| `music` | `{ assetId: UUID, attribution: string }`, null or absent. Nonblank attribution, max 300; ready owned MP3 required. |
-| `links[].icon` | Optional `website`, `github`, `instagram`, `mastodon`, `bluesky`, `twitter`, `x`, `youtube`, `twitch`, `discord`, `linkedin`, `spotify`. Fixed decorative inline SVG beside the visible link label/host. When set to `discord`, `links[].url` stores a nonblank Discord username (1–100 chars, no control characters) instead of a URL and renders a copy-to-clipboard button. |
-| `theme.colors` | Optional strict object with optional `background`, `surface`, `ink`, `accent`, each `#rrggbb`. Custom ink also supplies muted text color, and custom accent also supplies border color. |
-| `theme.button` | `preset`, `square`, `rounded`, `pill`; absent retains preset corners. |
-| `theme.background` | `{ kind: "solid", color }` or `{ kind: "gradient", from, to, direction: "down" \| "right" \| "diagonal" }`. Colors are six-digit hex. |
-| `theme.overlay` | `none`, `light`, `dark`; only applied over an owned background image. |
-| `theme.spacing` | `compact`, `comfortable`, `airy`; absent/comfortable retains old spacing. |
+| Field                                | Constraint / absent behavior                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contact`                            | `{ email }`, null or absent. Explicit public email, max 254, validated without URI header/control injection. Never copied from account login email.                                                                                                                                                                                                                            |
+| `avatarAssetId`, `backgroundAssetId` | UUID, null or absent. Owned ready images, validated again server-side.                                                                                                                                                                                                                                                                                                         |
+| `music`                              | `{ assetId: UUID, attribution: string }`, null or absent. Nonblank attribution, max 300; ready owned MP3 required.                                                                                                                                                                                                                                                             |
+| `links[].icon`                       | Optional `website`, `github`, `instagram`, `mastodon`, `bluesky`, `twitter`, `x`, `youtube`, `twitch`, `discord`, `linkedin`, `spotify`. Fixed decorative inline SVG beside the visible link label/host. When set to `discord`, `links[].url` stores a nonblank Discord username (1–100 chars, no control characters) instead of a URL and renders a copy-to-clipboard button. |
+| `theme.colors`                       | Optional strict object with optional `background`, `surface`, `ink`, `accent`, each `#rrggbb`. Custom ink also supplies muted text color, and custom accent also supplies border color.                                                                                                                                                                                        |
+| `theme.button`                       | `preset`, `square`, `rounded`, `pill`; absent retains preset corners.                                                                                                                                                                                                                                                                                                          |
+| `theme.background`                   | `{ kind: "solid", color }` or `{ kind: "gradient", from, to, direction: "down" \| "right" \| "diagonal" }`. Colors are six-digit hex.                                                                                                                                                                                                                                          |
+| `theme.overlay`                      | `none`, `light`, `dark`; only applied over an owned background image.                                                                                                                                                                                                                                                                                                          |
+| `theme.spacing`                      | `compact`, `comfortable`, `airy`; absent/comfortable retains old spacing.                                                                                                                                                                                                                                                                                                      |
 
 Custom solid/background choices override the palette background. A supplied
 owned image covers that background; the chosen overlay sits above the image.

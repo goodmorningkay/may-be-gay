@@ -29,7 +29,12 @@ fixed protected 0600 file, at most 4096 bytes, updated within five minutes by a
 trusted provider/app collector:
 
 ```json
-{"at":"2026-11-10T00:00:00.000Z","storagePercent":10,"emailPercent":20,"appErrors":0}
+{
+    "at": "2026-11-10T00:00:00.000Z",
+    "storagePercent": 10,
+    "emailPercent": 20,
+    "appErrors": 0
+}
 ```
 
 This allows real provider quota and redacted app error counts without scraping

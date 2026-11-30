@@ -34,8 +34,7 @@ BACKUP_LOCAL_ROOT and BACKUP_WORK_ROOT are absolute private directories, mode
 explicit, persistent BACKUP_WORK_ROOT for recovery scratch; local development
 defaults to /tmp/may-be-recovery. Compose persists /app/var/recovery. Provision
 sufficient encrypted scratch disk: a DB dump,
-encrypted files and restore plaintext coexist temporarily. Archive files use
-0600. Plaintext work is removed in finally; after a host crash, securely inspect
+encrypted files and restore plaintext coexist temporarily. Archive files use 0600. Plaintext work is removed in finally; after a host crash, securely inspect
 and remove stale run-* directories while all recovery processes are stopped.
 Filesystem deletion is not secure erasure; use encrypted host storage.
 

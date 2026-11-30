@@ -1,8 +1,34 @@
-.arrow { display: inline-block; flex: 0 0 20px; height: 20px; font-size: 0; color: var(--accent); }
-.arrow::before { content: ""; display: block; width: 20px; height: 20px; background: currentColor; mask: url("./profile-assets/profile-arrow.svg") center no-repeat; }
-.website { display: inline-block; width: 17px; height: 17px; background: currentColor; mask: url("./profile-assets/profile-website.svg") center no-repeat; }
+.arrow {
+    display: inline-block;
+    flex: 0 0 20px;
+    height: 20px;
+    font-size: 0;
+    color: var(--accent);
+}
+.arrow::before {
+    content: '';
+    display: block;
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    mask: url('./profile-assets/profile-arrow.svg') center no-repeat;
+}
+.website {
+    display: inline-block;
+    width: 17px;
+    height: 17px;
+    background: currentColor;
+    mask: url('./profile-assets/profile-website.svg') center no-repeat;
+}
 @media (forced-colors: active) {
-  .arrow { font-size: 16px; }
-  .arrow::before { display: none; }
-  .website { forced-color-adjust: none; color: LinkText; }
+    .arrow {
+        font-size: 16px;
+    }
+    .arrow::before {
+        display: none;
+    }
+    .website {
+        forced-color-adjust: none;
+        color: LinkText;
+    }
 }

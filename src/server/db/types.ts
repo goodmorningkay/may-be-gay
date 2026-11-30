@@ -1,4 +1,4 @@
-import type { getDatabase } from "./index";
+import type { getDatabase } from './index'
 
-export type Database = ReturnType<typeof getDatabase>;
-export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type Database = ReturnType<typeof getDatabase>
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]

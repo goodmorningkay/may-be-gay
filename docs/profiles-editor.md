@@ -18,26 +18,26 @@ Every successful endpoint returns status 200 with exactly this shape:
 
 ```ts
 type ProfileEditorState = {
-  profileId: string;                // UUID, owned by the session user
-  username: string;                 // active, fixed claim
-  editVersion: number;              // integer starting at 1
-  document: ProfileDocument;        // complete private draft, including hidden links
-  publishedRevisionId: string | null;
-  revisions: {
-    id: string;                    // UUID
-    revisionNumber: number;        // increasing publication number
-    createdAt: string;             // ISO timestamp
-  }[];                             // newest first, at most five
-};
+    profileId: string // UUID, owned by the session user
+    username: string // active, fixed claim
+    editVersion: number // integer starting at 1
+    document: ProfileDocument // complete private draft, including hidden links
+    publishedRevisionId: string | null
+    revisions: {
+        id: string // UUID
+        revisionNumber: number // increasing publication number
+        createdAt: string // ISO timestamp
+    }[] // newest first, at most five
+}
 ```
 
-| Request | Body | Effect |
-| --- | --- | --- |
-| `GET /api/profile` | None | Reads owned draft and history summaries; lazily creates an initial draft for a legacy account if absent. |
-| `PUT /api/profile` | `{ expectedVersion, document }` | Validates and replaces the entire draft and its media references. |
-| `POST /api/profile/publish` | `{ expectedVersion }` | Publishes the saved draft as a new immutable revision. |
-| `POST /api/profile/unpublish` | `{}` | Clears the live revision pointer and retains history and the draft. |
-| `POST /api/profile/revisions/[id]/restore` | `{ expectedVersion }` | Copies an owned retained revision into a new publication **and** the draft. |
+| Request                                    | Body                            | Effect                                                                                                   |
+| ------------------------------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET /api/profile`                         | None                            | Reads owned draft and history summaries; lazily creates an initial draft for a legacy account if absent. |
+| `PUT /api/profile`                         | `{ expectedVersion, document }` | Validates and replaces the entire draft and its media references.                                        |
+| `POST /api/profile/publish`                | `{ expectedVersion }`           | Publishes the saved draft as a new immutable revision.                                                   |
+| `POST /api/profile/unpublish`              | `{}`                            | Clears the live revision pointer and retains history and the draft.                                      |
+| `POST /api/profile/revisions/[id]/restore` | `{ expectedVersion }`           | Copies an owned retained revision into a new publication **and** the draft.                              |
 
 The document body limit is 128 KiB (UTF-8 bytes); action bodies are limited to
 1 KiB. Validation rejects unknown fields, including submitted ownership fields.
@@ -58,17 +58,17 @@ Errors have exactly `{ error: { code: string, message: string } }`. Account/HTTP
 helpers supply their own host, Origin, session and malformed-body errors. Profile
 services use:
 
-| Status | Code | Meaning |
-| --- | --- | --- |
-| 400 | `EDITOR_IDENTITY_REQUIRED` | Missing or malformed editor identity header; no mutation occurs. |
-| 409 | `ACCOUNT_CHANGED` | The loaded editor belongs to a different account from the current session; retain input and sign in to the original account. |
-| 409 | `EDIT_VERSION_CONFLICT` | Another operation advanced the draft. Message includes the current editVersion and directs the client to `GET /api/profile` and reconcile before retrying. |
-| 404 | `PROFILE_NOT_FOUND`, `USERNAME_NOT_FOUND` | Claim a username first. |
-| 404 | `REVISION_NOT_FOUND` | Unknown, pruned or another owner's revision (same response). |
-| 403 | `ACCOUNT_UNAVAILABLE`, `PROFILE_UNAVAILABLE` | Missing/unverified/suspended/deleted account, or suspended/deleted profile. |
-| 422 | `INVALID_PROFILE`, `INVALID_VERSION`, `INVALID_PROFILE_MEDIA` | Direct service validation failure or incorrect media kind. HTTP body schema failures use the shared `INVALID_BODY` response. |
-| 503 | `MEDIA_PROMOTION_FAILED` | Media preparation returned an incomplete result; old page remains live. |
-| 409 | `EDIT_VERSION_EXHAUSTED`, `REVISION_NUMBER_EXHAUSTED` | Integer counter requires maintenance; no change committed. |
+| Status | Code                                                          | Meaning                                                                                                                                                    |
+| ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `EDITOR_IDENTITY_REQUIRED`                                    | Missing or malformed editor identity header; no mutation occurs.                                                                                           |
+| 409    | `ACCOUNT_CHANGED`                                             | The loaded editor belongs to a different account from the current session; retain input and sign in to the original account.                               |
+| 409    | `EDIT_VERSION_CONFLICT`                                       | Another operation advanced the draft. Message includes the current editVersion and directs the client to `GET /api/profile` and reconcile before retrying. |
+| 404    | `PROFILE_NOT_FOUND`, `USERNAME_NOT_FOUND`                     | Claim a username first.                                                                                                                                    |
+| 404    | `REVISION_NOT_FOUND`                                          | Unknown, pruned or another owner's revision (same response).                                                                                               |
+| 403    | `ACCOUNT_UNAVAILABLE`, `PROFILE_UNAVAILABLE`                  | Missing/unverified/suspended/deleted account, or suspended/deleted profile.                                                                                |
+| 422    | `INVALID_PROFILE`, `INVALID_VERSION`, `INVALID_PROFILE_MEDIA` | Direct service validation failure or incorrect media kind. HTTP body schema failures use the shared `INVALID_BODY` response.                               |
+| 503    | `MEDIA_PROMOTION_FAILED`                                      | Media preparation returned an incomplete result; old page remains live.                                                                                    |
+| 409    | `EDIT_VERSION_EXHAUSTED`, `REVISION_NUMBER_EXHAUSTED`         | Integer counter requires maintenance; no change committed.                                                                                                 |
 
 Media helpers can additionally throw their documented `AppError`s. Unknown
 exceptions become the shared redacted 500 `REQUEST_FAILED`, never raw database,

@@ -69,13 +69,13 @@ applies every current migration before starting the app.
 
 Project matrix (one worker, no retries or skipped tests):
 
-| Project | Engine | Scope |
-| --- | --- | --- |
-| chromium | Chromium | Complete two-owner core journey, real media and privacy boundaries |
-| firefox | Firefox | Same complete core journey |
-| webkit | WebKit | Same complete core journey |
-| mobile | Chromium, 375 × 812, touch | Same core journey, narrow layout and reduced motion |
-| lifecycle | Chromium | Autosave/history/admin/export/deletion; session-rotation logout; stale editor/media/account controls; native forms and reports; raw HTTP/1 ingress |
+| Project   | Engine                     | Scope                                                                                                                                              |
+| --------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| chromium  | Chromium                   | Complete two-owner core journey, real media and privacy boundaries                                                                                 |
+| firefox   | Firefox                    | Same complete core journey                                                                                                                         |
+| webkit    | WebKit                     | Same complete core journey                                                                                                                         |
+| mobile    | Chromium, 375 × 812, touch | Same core journey, narrow layout and reduced motion                                                                                                |
+| lifecycle | Chromium                   | Autosave/history/admin/export/deletion; session-rotation logout; stale editor/media/account controls; native forms and reports; raw HTTP/1 ingress |
 
 All contexts record console errors, uncaught page errors and CSP violations.
 Expected console resource failures are limited to exact app profile endpoints
@@ -140,22 +140,22 @@ Observed frontend findings and changes:
 
 Final recorded matrix:
 
-| Project/scenario | Actual engine version | Result | Duration |
-| --- | --- | --- | --- |
-| chromium core | Chromium 158.0.8127.18 | pass | 34.4 s |
-| firefox core | Firefox 159.0 | pass | 37.5 s |
-| webkit core | WebKit 27.2 | pass | 33.6 s |
-| mobile core | Chromium 158.0.8127.18 | pass | 31.2 s |
-| lifecycle/export/report/admin/deletion | Chromium 158.0.8127.18 | pass | 39.3 s |
-| logout after password rotation | Chromium 158.0.8127.18 | pass | 6.2 s |
-| logout after factor enrollment | Chromium 158.0.8127.18 | pass | 6.3 s |
-| logout after factor removal | Chromium 158.0.8127.18 | pass | 6.8 s |
-| stale editor after account switch | Chromium 158.0.8127.18 | pass | 12.5 s |
-| stale media library after account switch | Chromium 158.0.8127.18 | pass | 16.3 s |
-| anonymous upload before EOF | Node HTTP/1 over Caddy TLS | pass | 0.065 s |
-| stale account/security/export/deletion controls | Chromium 158.0.8127.18 | pass | 12.6 s |
-| native credential forms without JavaScript | Chromium 158.0.8127.18 | pass | 8.2 s |
-| native public target reports without JavaScript | Chromium 158.0.8127.18 | pass | 13.1 s |
+| Project/scenario                                | Actual engine version      | Result | Duration |
+| ----------------------------------------------- | -------------------------- | ------ | -------- |
+| chromium core                                   | Chromium 158.0.8127.18     | pass   | 34.4 s   |
+| firefox core                                    | Firefox 159.0              | pass   | 37.5 s   |
+| webkit core                                     | WebKit 27.2                | pass   | 33.6 s   |
+| mobile core                                     | Chromium 158.0.8127.18     | pass   | 31.2 s   |
+| lifecycle/export/report/admin/deletion          | Chromium 158.0.8127.18     | pass   | 39.3 s   |
+| logout after password rotation                  | Chromium 158.0.8127.18     | pass   | 6.2 s    |
+| logout after factor enrollment                  | Chromium 158.0.8127.18     | pass   | 6.3 s    |
+| logout after factor removal                     | Chromium 158.0.8127.18     | pass   | 6.8 s    |
+| stale editor after account switch               | Chromium 158.0.8127.18     | pass   | 12.5 s   |
+| stale media library after account switch        | Chromium 158.0.8127.18     | pass   | 16.3 s   |
+| anonymous upload before EOF                     | Node HTTP/1 over Caddy TLS | pass   | 0.065 s  |
+| stale account/security/export/deletion controls | Chromium 158.0.8127.18     | pass   | 12.6 s   |
+| native credential forms without JavaScript      | Chromium 158.0.8127.18     | pass   | 8.2 s    |
+| native public target reports without JavaScript | Chromium 158.0.8127.18     | pass   | 13.1 s   |
 
 The final run used the current migrations through 0007 and the actual fail-closed
 maintenance gate. There were no unexpected console errors, page errors, CSP

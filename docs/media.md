@@ -120,17 +120,17 @@ byte ranges for seeking. The media host must expose only the public media route.
 
 Production S3/R2 configuration:
 
-| Variable | Meaning |
-| --- | --- |
-| `MEDIA_STORAGE=s3` | Explicit adapter selection |
-| `MEDIA_S3_ENDPOINT` | HTTPS S3-compatible endpoint; R2 account endpoint |
-| `MEDIA_S3_REGION` | Explicit region (`auto` for R2) |
-| `MEDIA_PRIVATE_BUCKET` | Private quarantine and validated originals/derivatives |
-| `MEDIA_PUBLIC_BUCKET` | Separate bucket serving approved copies only |
-| `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` | Explicit scoped object credentials |
-| `MEDIA_PUBLIC_ORIGIN` | Exactly `https://media.<SITE_DOMAIN>`, with no trailing slash/path |
-| `MEDIA_CLOUDFLARE_ZONE_ID` | 32-character zone ID for public domain |
-| `MEDIA_CLOUDFLARE_PURGE_TOKEN` | Zone-scoped Cache Purge token |
+| Variable                                               | Meaning                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------ |
+| `MEDIA_STORAGE=s3`                                     | Explicit adapter selection                                         |
+| `MEDIA_S3_ENDPOINT`                                    | HTTPS S3-compatible endpoint; R2 account endpoint                  |
+| `MEDIA_S3_REGION`                                      | Explicit region (`auto` for R2)                                    |
+| `MEDIA_PRIVATE_BUCKET`                                 | Private quarantine and validated originals/derivatives             |
+| `MEDIA_PUBLIC_BUCKET`                                  | Separate bucket serving approved copies only                       |
+| `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` | Explicit scoped object credentials                                 |
+| `MEDIA_PUBLIC_ORIGIN`                                  | Exactly `https://media.<SITE_DOMAIN>`, with no trailing slash/path |
+| `MEDIA_CLOUDFLARE_ZONE_ID`                             | 32-character zone ID for public domain                             |
+| `MEDIA_CLOUDFLARE_PURGE_TOKEN`                         | Zone-scoped Cache Purge token                                      |
 
 The S3 adapter requires only GetObject/HeadObject, PutObject and DeleteObject on
 the **two named media buckets**. It does not require ListBuckets, bucket creation,
@@ -264,16 +264,16 @@ Exports live in `src/server/media/jobs.ts`. Central claiming, leases, backoff,
 logging and worker startup belong to the parent/worker agent. All payloads are
 strictly validated, `jobs.payloadVersion=1`, and contain `version:1`:
 
-| Job kind / processor | Payload |
-| --- | --- |
-| `media` / `processMediaJob` | `{version:1,action:"process",assetId,token}` |
-| same | `{version:1,action:"trim",assetId,token}` removes committed quarantine |
-| same | `{version:1,action:"expire",assetId,token}` checks abandoned reservation |
-| same | `{version:1,action:"reconcileAsset",assetId,token,periodic?:true}` |
-| same | `{version:1,action:"reconcile",ownerId,eventId?:string}`; numeric tx ID event |
-| same | `{version:1,action:"sweep",sweepId,cursor?:assetId}`; UUID sweep ID |
-| `media_deletion` / `processMediaDeletionJob` | `{version:1,assetId,token}` |
-| `cache_purge` / `processCachePurgeJob` | `{version:1,assetId,token,key}` |
+| Job kind / processor                         | Payload                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------- |
+| `media` / `processMediaJob`                  | `{version:1,action:"process",assetId,token}`                                  |
+| same                                         | `{version:1,action:"trim",assetId,token}` removes committed quarantine        |
+| same                                         | `{version:1,action:"expire",assetId,token}` checks abandoned reservation      |
+| same                                         | `{version:1,action:"reconcileAsset",assetId,token,periodic?:true}`            |
+| same                                         | `{version:1,action:"reconcile",ownerId,eventId?:string}`; numeric tx ID event |
+| same                                         | `{version:1,action:"sweep",sweepId,cursor?:assetId}`; UUID sweep ID           |
+| `media_deletion` / `processMediaDeletionJob` | `{version:1,assetId,token}`                                                   |
+| `cache_purge` / `processCachePurgeJob`       | `{version:1,assetId,token,key}`                                               |
 
 Tokens/locators are private worker data and must not be logged or exported in
 public responses. Cleanup jobs deliberately omit the nullable jobs.ownerId FK;
