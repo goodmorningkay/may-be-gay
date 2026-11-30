@@ -4,13 +4,17 @@ import { workerConnection, type WorkerSql } from './queue'
 export async function runRecordedArchive(
     kind: 'snapshot' | 'journal',
     signal?: AbortSignal,
-    sql?: WorkerSql
+    sql?: WorkerSql,
+    options?: { waitForRunnerLockMs?: number }
 ) {
     const ownSql = !sql
     const status = sql ?? workerConnection()
     try {
         await status`insert into recovery_status(id,state) values(${kind},'running') on conflict(id) do update set state='running',updated_at=now()`
-        const result = await createArchive(kind, { signal })
+        const result = await createArchive(kind, {
+            signal,
+            waitForRunnerLockMs: options?.waitForRunnerLockMs,
+        })
         await status`update recovery_status set state='succeeded',updated_at=now(),details=${status.json(result)} where id=${kind}`
         return result
     } catch (error) {

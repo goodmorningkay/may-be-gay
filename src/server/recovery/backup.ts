@@ -117,6 +117,7 @@ export async function createArchive(
         stores?: BackupStore[]
         key?: ArchiveKey
         signal?: AbortSignal
+        waitForRunnerLockMs?: number
     } = {}
 ) {
     const started = Date.now(),
@@ -140,9 +141,19 @@ export async function createArchive(
             await conn`set lock_timeout='10s'`
             // Serialize archive commits and retention. PostgreSQL releases the runner
             // lock if this connection closes.
-            const [{ runner }] =
-                await conn`select pg_try_advisory_lock(740304,1) as runner`
-            if (!runner) fail('BACKUP_ALREADY_RUNNING')
+            const waitForRunnerLockMs = options.waitForRunnerLockMs ?? 0
+            const runnerLockStarted = Date.now()
+            for (;;) {
+                const [{ runner }] =
+                    await conn`select pg_try_advisory_lock(740304,1) as runner`
+                if (runner) break
+                if (
+                    !waitForRunnerLockMs ||
+                    Date.now() - runnerLockStarted >= waitForRunnerLockMs
+                )
+                    fail('BACKUP_ALREADY_RUNNING')
+                await pause(250, undefined, { signal })
+            }
             // Session lock BEFORE BEGIN: no RR snapshot is taken while waiting for a writer.
             await conn`select pg_advisory_lock(740302,1)`
             // Avoid queuing an exclusive request behind owner-first publication:

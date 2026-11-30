@@ -1,0 +1,250 @@
+# Manual production deploy & rollback workflow (triggered via Actions -> Run workflow).
+# Required GitHub `production` environment secrets:
+#   - DEPLOY_HOST: Production server IP or hostname
+#   - DEPLOY_SSH_KEY: Private SSH key for the deploy user
+#   - DEPLOY_SSH_KNOWN_HOSTS: `ssh-keyscan -H <DEPLOY_HOST>` output for host verification
+# Optional GitHub `production` environment variable:
+#   - DEPLOY_USER: Remote SSH user (defaults to `deploy`)
+
+name: Deploy production
+
+on:
+    workflow_dispatch:
+        inputs:
+            ref:
+                description: Git ref or commit SHA to deploy (ignored when rollback is enabled)
+                required: true
+                default: main
+                type: string
+            backup_mode:
+                description: Pre-deploy backup mode (auto = snapshot on migrations, journal otherwise)
+                required: true
+                default: auto
+                type: choice
+                options:
+                    - auto
+                    - snapshot
+                    - journal
+                    - skip
+            build_if_missing:
+                description: Build and push GHCR images if not already published for this commit
+                required: true
+                default: true
+                type: boolean
+            with_caddy:
+                description: Force pulling and recreating Caddy even if unchanged
+                required: true
+                default: false
+                type: boolean
+            rollback:
+                description: Roll back to the previous release on the production server
+                required: true
+                default: false
+                type: boolean
+            dry_run:
+                description: Preview what would be deployed without changing production
+                required: true
+                default: false
+                type: boolean
+
+concurrency:
+    group: deploy-production
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+    packages: write
+
+jobs:
+    resolve:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        outputs:
+            commit_sha: ${{ steps.resolve.outputs.commit_sha }}
+            short_sha: ${{ steps.resolve.outputs.short_sha }}
+            image_prefix: ${{ steps.resolve.outputs.image_prefix }}
+            images_missing: ${{ steps.check.outputs.images_missing }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+            - name: Resolve target commit and image prefix
+              id: resolve
+              env:
+                  INPUT_REF: ${{ inputs.ref }}
+                  INPUT_ROLLBACK: ${{ inputs.rollback }}
+              run: |
+                  owner="${GITHUB_REPOSITORY_OWNER,,}"
+                  echo "image_prefix=ghcr.io/${owner}/may-be-gay" >> "$GITHUB_OUTPUT"
+                  if [[ "$INPUT_ROLLBACK" == "true" ]]; then
+                    sha="$(git rev-parse HEAD)"
+                  else
+                    git fetch origin "$INPUT_REF" --quiet 2>/dev/null || true
+                    sha="$(git rev-parse "${INPUT_REF}^{commit}" 2>/dev/null || git rev-parse "origin/${INPUT_REF}^{commit}")"
+                  fi
+                  short="$(git rev-parse --short "$sha")"
+                  echo "commit_sha=${sha}" >> "$GITHUB_OUTPUT"
+                  echo "short_sha=${short}" >> "$GITHUB_OUTPUT"
+            - name: Log in to GHCR
+              if: ${{ !inputs.rollback && !inputs.dry_run }}
+              uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - name: Check whether GHCR images already exist for commit
+              id: check
+              env:
+                  INPUT_ROLLBACK: ${{ inputs.rollback }}
+                  INPUT_DRY_RUN: ${{ inputs.dry_run }}
+                  IMAGE_PREFIX: ${{ steps.resolve.outputs.image_prefix }}
+                  COMMIT_SHA: ${{ steps.resolve.outputs.commit_sha }}
+              run: |
+                  if [[ "$INPUT_ROLLBACK" == "true" || "$INPUT_DRY_RUN" == "true" ]]; then
+                    echo "images_missing=false" >> "$GITHUB_OUTPUT"
+                    exit 0
+                  fi
+                  missing=false
+                  for svc in app worker lastfm caddy; do
+                    if ! docker manifest inspect "${IMAGE_PREFIX}-${svc}:${COMMIT_SHA}" >/dev/null 2>&1; then
+                      missing=true
+                      break
+                    fi
+                  done
+                  echo "images_missing=${missing}" >> "$GITHUB_OUTPUT"
+
+    build:
+        needs: resolve
+        if: ${{ !inputs.rollback && !inputs.dry_run && needs.resolve.outputs.images_missing == 'true' && inputs.build_if_missing }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 25
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - name: app
+                      context: .
+                      file: Dockerfile
+                      target: runner
+                    - name: worker
+                      context: .
+                      file: Dockerfile
+                      target: worker
+                    - name: lastfm
+                      context: ./services/lastfm
+                      file: services/lastfm/Dockerfile
+                      target: ''
+                    - name: caddy
+                      context: ./infra/caddy
+                      file: infra/caddy/Dockerfile.prod
+                      target: ''
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ needs.resolve.outputs.commit_sha }}
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - uses: docker/build-push-action@v6
+              with:
+                  context: ${{ matrix.context }}
+                  file: ${{ matrix.file }}
+                  target: ${{ matrix.target }}
+                  push: true
+                  provenance: false
+                  tags: |
+                      ${{ needs.resolve.outputs.image_prefix }}-${{ matrix.name }}:${{ needs.resolve.outputs.commit_sha }}
+                  cache-from: type=gha,scope=${{ matrix.name }}
+                  cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+    deploy:
+        needs: [resolve, build]
+        if: ${{ always() && needs.resolve.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        environment:
+            name: production
+            url: https://app.may-be.gay
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ needs.resolve.outputs.commit_sha }}
+                  fetch-depth: 0
+            - name: Prepare SSH credentials
+              id: ssh
+              if: ${{ !inputs.dry_run }}
+              env:
+                  DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+                  DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+                  DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+              run: |
+                  for name in DEPLOY_HOST DEPLOY_SSH_KEY DEPLOY_SSH_KNOWN_HOSTS; do
+                    if [[ -z "${!name:-}" ]]; then
+                      echo "::error::Missing required production environment secret: ${name}"
+                      exit 1
+                    fi
+                  done
+                  ssh_dir="${RUNNER_TEMP}/deploy-ssh"
+                  install -d -m 700 "$ssh_dir"
+                  printf '%s\n' "$DEPLOY_SSH_KEY" > "${ssh_dir}/id_ed25519"
+                  chmod 600 "${ssh_dir}/id_ed25519"
+                  printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "${ssh_dir}/known_hosts"
+                  chmod 644 "${ssh_dir}/known_hosts"
+                  echo "key_path=${ssh_dir}/id_ed25519" >> "$GITHUB_OUTPUT"
+                  echo "known_hosts_path=${ssh_dir}/known_hosts" >> "$GITHUB_OUTPUT"
+            - name: Run deployment script
+              env:
+                  MBG_SERVER_IP: ${{ secrets.DEPLOY_HOST }}
+                  MBG_SSH_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
+                  MBG_SSH_KEY: ${{ steps.ssh.outputs.key_path }}
+                  MBG_SSH_KNOWN_HOSTS: ${{ steps.ssh.outputs.known_hosts_path }}
+                  MBG_IMAGE_PREFIX: ${{ needs.resolve.outputs.image_prefix }}
+                  MBG_GHCR_USER: ${{ github.actor }}
+                  MBG_GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  COMMIT_SHA: ${{ needs.resolve.outputs.commit_sha }}
+                  BACKUP_MODE: ${{ inputs.backup_mode }}
+                  WITH_CADDY: ${{ inputs.with_caddy }}
+                  ROLLBACK: ${{ inputs.rollback }}
+                  DRY_RUN: ${{ inputs.dry_run }}
+              run: |
+                  args=()
+                  if [[ "$ROLLBACK" == "true" ]]; then
+                    args+=(--rollback)
+                  else
+                    args+=(--pull --ref "$COMMIT_SHA" --image-tag "$COMMIT_SHA" --backup "$BACKUP_MODE")
+                    if [[ "$WITH_CADDY" == "true" ]]; then
+                      args+=(--with-caddy)
+                    fi
+                  fi
+                  if [[ "$DRY_RUN" == "true" ]]; then
+                    args+=(--dry-run)
+                  fi
+                  ./scripts/deploy.sh "${args[@]}"
+            - name: Clean up SSH credentials
+              if: always()
+              run: rm -rf "${RUNNER_TEMP}/deploy-ssh"
+            - name: Write deployment summary
+              if: always()
+              env:
+                  JOB_STATUS: ${{ job.status }}
+                  COMMIT_SHA: ${{ needs.resolve.outputs.commit_sha }}
+                  SHORT_SHA: ${{ needs.resolve.outputs.short_sha }}
+                  BACKUP_MODE: ${{ inputs.backup_mode }}
+                  ROLLBACK: ${{ inputs.rollback }}
+                  DRY_RUN: ${{ inputs.dry_run }}
+              run: |
+                  {
+                    echo "### Production deploy (${JOB_STATUS})"
+                    echo ""
+                    if [[ "$ROLLBACK" == "true" ]]; then
+                      echo "- **Action:** Rollback to previous release"
+                    else
+                      echo "- **Commit:** \`${SHORT_SHA}\` (\`${COMMIT_SHA}\`)"
+                      echo "- **Backup mode:** \`${BACKUP_MODE}\`"
+                    fi
+                    echo "- **Dry run:** \`${DRY_RUN}\`"
+                    echo "- **URL:** https://app.may-be.gay"
+                  } >> "$GITHUB_STEP_SUMMARY"
