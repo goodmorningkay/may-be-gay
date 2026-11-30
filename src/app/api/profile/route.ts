@@ -1,11 +1,19 @@
 import { requireUser } from "@/server/auth/session";
 import { apiError, apiJson, readJson } from "@/server/http";
 import { getProfileEditor, requireEditorIdentity, saveProfile, saveProfileSchema } from "@/server/profile-editor";
+import { readLastFmSnapshots } from "@/server/lastfm";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  try { return apiJson(await getProfileEditor(await requireUser(request))); }
+  try {
+    const principal = await requireUser(request);
+    if (new URL(request.url).searchParams.get("view") === "listening") {
+      const state = await getProfileEditor(principal, requireEditorIdentity(request));
+      return apiJson(await readLastFmSnapshots(state.document.embeds) ?? {});
+    }
+    return apiJson(await getProfileEditor(principal));
+  }
   catch (error) { return apiError(error); }
 }
 

@@ -4,6 +4,7 @@ import { EditorCoordinator, changedFields, type EditorAction, type EditorState }
 import brand from "@/components/brand.module.css";
 import { downloadBlob } from "@/components/download-blob";
 import type { PublicMediaMap } from "@/domain/media";
+import { lastFmEmbeds } from "@/domain/profile-embeds";
 import { editorTransport } from "./api";
 import { AppearanceFields } from "./appearance-fields";
 import { AboutFields, DiscoveryFields, LinkFields, type LinkEdit } from "./content-fields";
@@ -39,6 +40,7 @@ export function ProfileEditor({ initial, siteDomain }: { initial: EditorState; s
   const [coordinator] = useState(() => new EditorCoordinator(initial, editorTransport));
   const [editorProfileId] = useState(initial.profileId);
   const state = useSyncExternalStore(coordinator.subscribe, coordinator.getSnapshot, coordinator.getSnapshot);
+  const activityKey = JSON.stringify(lastFmEmbeds(state.server.document.embeds).sort((a, b) => a.key.localeCompare(b.key)));
   const [media, setMedia] = useState<PublicMediaMap>({});
   const [section, setSection] = useState<Section>("identity");
   const [mobilePreview, setMobilePreview] = useState(false);
@@ -223,7 +225,8 @@ export function ProfileEditor({ initial, siteDomain }: { initial: EditorState; s
               </div>
             </div>
             {errorCount > 0 && <p className={styles.hint}>Showing the last valid draft.</p>}
-            <LivePreview document={state.preview} username={state.server.username} siteDomain={siteDomain} media={media} size={size} />
+            <LivePreview document={state.preview} username={state.server.username} siteDomain={siteDomain} media={media} size={size}
+              profileId={editorProfileId} activityKey={activityKey} />
             <div className={styles.previewFooter}>
               <a className={styles.shortcut} href="/preview" target="_blank" rel="noopener noreferrer">Open saved preview <EditorIcon name="externalIcon" /></a>
               <span>Private</span>

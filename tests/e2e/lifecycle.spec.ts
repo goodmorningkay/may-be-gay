@@ -5,7 +5,7 @@ import { test, expect, account, app, apex, fixture, saved, state, publish, actio
 
 test("autosave races, stale tabs, failure recovery, history, report administration, export and deletion", async ({ page, context, expectedErrors }) => {
   test.setTimeout(300_000);
-  expectedErrors.push(/^Console: Failed to load resource: (the server responded with a status of (401|404|409)|net::ERR_(FAILED|INTERNET_DISCONNECTED)).*\[https:\/\/app\.may-be\.localhost\/api\/profile(\/publish)?\]$/);
+  expectedErrors.push(/^Console: Failed to load resource: (the server responded with a status of (401|404|409)|net::ERR_(FAILED|INTERNET_DISCONNECTED)).*\[https:\/\/app\.may-be\.localhost\/api\/profile(\/publish|\?view=listening)?\]$/);
   const owner = await account(page, "lifecycle-a");
   await page.getByLabel("Display name", { exact: true }).fill("Lifecycle owner"); await saved(page);
   // Hold an actual request, then continue it; every successful response is real.
@@ -65,9 +65,25 @@ test("autosave races, stale tabs, failure recovery, history, report administrati
   await editorSection(page, "About you");
   await expect(page.getByLabel("Bio", { exact: true })).toHaveValue("Publication snapshot 2");
   expect((await state(context)).revisions).toHaveLength(5);
+  const draft = await state(context);
+  expect((await context.request.put(`${app}/api/profile`, {
+    headers: { origin: app, "x-editor-profile": draft.profileId },
+    data: { expectedVersion: draft.editVersion, document: { ...draft.document,
+      embeds: [{ id: crypto.randomUUID(), title: "", url: "https://www.last.fm/user/Petra1999", lastFm: { artwork: false } }],
+    } },
+  })).status()).toBe(200);
+  await page.reload();
+  const livePreview = page.frameLocator('iframe[title^="Private local profile preview"]');
+  await livePreview.getByRole("heading", { name: "last.fm" }).scrollIntoViewIfNeeded();
+  await expect(livePreview.getByRole("link", { name: "Last.fm fixture" })).toBeVisible();
   // Revoke through the real account API in a second tab, retain the first tab's edits.
   expect((await context.request.post(`${app}/api/auth/sign-out`, { headers: { origin: app }, data: {} })).status()).toBe(200);
   await page.getByLabel("Bio", { exact: true }).fill("Retained after session expiry");
+  const listening = page.waitForResponse(response => response.url().endsWith("/api/profile?view=listening"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect((await listening).status()).toBe(401);
+  await expect(page).toHaveURL(`${app}/editor`);
+  await expect(page.getByLabel("Bio", { exact: true })).toHaveValue("Retained after session expiry");
   await expect(page.getByText("Sign in again to continue", { exact: true })).toBeVisible();
   await signIn(stale, owner.email);
   await page.getByRole("button", { name: "Retry saving / resume editing", exact: true }).click(); await saved(page); await stale.close();

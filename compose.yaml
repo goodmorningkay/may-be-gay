@@ -65,7 +65,9 @@ services:
     build:
       context: .
       target: runner
-    environment: *runtime-environment
+    environment:
+      <<: *runtime-environment
+      LASTFM_SERVICE_URL: http://lastfm:8080
     volumes:
       - media_data:/app/var/media
       - mail_outbox:/app/var/mail
@@ -83,7 +85,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
-    networks: [web, database]
+    networks: [web, database, lastfm]
     restart: unless-stopped
 
   worker:
@@ -112,6 +114,16 @@ services:
     networks: [web, database]
     restart: unless-stopped
 
+  lastfm:
+    logging: *bounded-logs
+    mem_limit: 128m
+    build: ./services/lastfm
+    env_file:
+      - path: ${LASTFM_ENV_FILE:-${HOME}/.config/may-be-gay/lastfm.env}
+        required: false
+    networks: [lastfm]
+    restart: unless-stopped
+
   caddy:
     logging: *bounded-logs
     mem_limit: 128m
@@ -133,6 +145,7 @@ services:
 
 networks:
   web:
+  lastfm:
   database:
     internal: true
 

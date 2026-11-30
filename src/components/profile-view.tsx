@@ -3,12 +3,13 @@ import * as React from "react";
 
 import type { PublicMedia, PublicMediaMap } from "@/domain/media";
 import { getPublicDocument, getThemeColors, isCopyableLink, linkUrlSchema, type ProfileDocument } from "@/domain/profile";
-import { resolveProfileEmbed } from "@/domain/profile-embeds";
+import { resolveProfileEmbed, type LastFmSnapshots } from "@/domain/profile-embeds";
 
 import { ClickToEnter } from "./click-to-enter";
 import { CopyLink } from "./copy-link";
 import { MusicPlayer } from "./music-player";
 import { ProfileEmbed } from "./profile-embed";
+import { LastFmRefresh } from "./lastfm-refresh";
 
 import styles from "./profile-view.module.css";
 import icons from "./profile-icons.module.css";
@@ -20,7 +21,7 @@ type ProfileViewProps = {
   media?: PublicMediaMap;
   supportHref?: string;
   fullViewport?: boolean;
-  livePreview?: boolean;
+  lastFmSnapshots?: Promise<LastFmSnapshots> | LastFmSnapshots;
 };
 
 function platformOrigin(siteDomain: string): string {
@@ -75,7 +76,7 @@ export function ProfileView({
   media = {},
   supportHref,
   fullViewport = false,
-  livePreview = false,
+  lastFmSnapshots,
 }: ProfileViewProps): React.JSX.Element {
   const profile = getPublicDocument(document);
   const origin = platformOrigin(siteDomain);
@@ -162,9 +163,11 @@ export function ProfileView({
           {profile.embeds?.length ? <ul className={styles.embeds} aria-label="Profile embeds">
             {profile.embeds.map(embed => {
               const source = resolveProfileEmbed(embed.url, colors);
-              return source && <ProfileEmbed key={`${embed.id}:${source.href}`} title={embed.title} source={source} deferAutoLoad={livePreview} />;
+              return source && <ProfileEmbed key={`${embed.id}:${source.href}`} embed={embed} source={source}
+                lastFmSnapshots={source.provider === "Last.fm" ? lastFmSnapshots : undefined} />;
             })}
           </ul> : null}
+          {lastFmSnapshots instanceof Promise && <LastFmRefresh />}
 
           <footer className={styles.footer}>
             <p className={styles.attribution}>

@@ -59,7 +59,7 @@ describe("public profile renderer", () => {
     expect(html.match(/<li>/g)).toHaveLength(2);
   });
 
-  it("renders the automatic Last.fm frame and leaves Spotify unloaded before hydration", () => {
+  it("renders a native Last.fm card and leaves Spotify unloaded before hydration", () => {
     const profile = createExampleProfile();
     profile.theme = { ...profile.theme, preset: "midnight", colors: { surface: "#181818", accent: "#333333" } };
     profile.embeds = [
@@ -68,11 +68,10 @@ describe("public profile renderer", () => {
     ];
     const html = render(profile);
     expect(html.indexOf('aria-label="Profile embeds"')).toBeGreaterThan(html.indexOf('aria-label="Profile links"'));
-    expect(html).toContain("&lt;b&gt;Recent tracks&lt;/b&gt;");
-    expect(html).toMatch(/<a href="https:\/\/www\.last\.fm\/user\/Petra1999"[^>]*style="color:#f2eee5">Open on Last\.fm<\/a>/);
-    expect(html).toContain('src="https://lastfm-embed.vercel.app/api/currently-playing?user=Petra1999&amp;');
-    expect(html).toContain('title="&lt;b&gt;Recent tracks&lt;/b&gt; (Last.fm)"');
-    expect(html.match(/<iframe\b/g)).toHaveLength(1);
+    expect(html).not.toContain("Recent tracks");
+    expect(html).toMatch(/<li[^>]*style="color:#f2eee5"><h2[^>]*><a href="https:\/\/www\.last\.fm\/user\/Petra1999"[^>]*>last\.fm<\/a><\/h2>/);
+    expect(html).not.toContain("Open on Last.fm");
+    expect(html).not.toContain("<iframe");
   });
 
   it("rejects invalid runtime data even if a caller bypasses TypeScript", () => {

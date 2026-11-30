@@ -124,6 +124,7 @@ export const profileDrafts = pgTable("profile_drafts", {
   schemaVersion: integer("schema_version").notNull().default(1),
   document: jsonb("document").notNull().$type<unknown>(),
   updatedAt: updatedAt(),
+  lastFmSettings: jsonb("lastfm_settings").notNull().default({}).$type<unknown>(),
 }, (t) => [
   check("draft_edit_version_check", sql`${t.editVersion} > 0`),
   check("draft_schema_version_check", sql`${t.schemaVersion} = 1`),
@@ -137,6 +138,7 @@ export const profileRevisions = pgTable("profile_revisions", {
   schemaVersion: integer("schema_version").notNull().default(1),
   document: jsonb("document").notNull().$type<unknown>(),
   createdAt: createdAt(),
+  lastFmSettings: jsonb("lastfm_settings").notNull().default({}).$type<unknown>(),
 }, (t) => [
   unique("revisions_profile_id_unique").on(t.profileId, t.id),
   unique("revisions_number_unique").on(t.profileId, t.revisionNumber),

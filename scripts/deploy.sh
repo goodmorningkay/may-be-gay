@@ -12,6 +12,8 @@ set -euo pipefail
 # Note: This script is tailored to the may-be.gay production server (SSH user
 # `deploy`, `/opt/may-be-gay`, Bitwarden `bws-agent` fallback, and
 # `https://app.may-be.gay/api/health`). Self-hosters should adjust it for their own server.
+# Release sources live under releases/; current points to the active Compose file.
+# Keep .env.production and secrets/ in the deploy root, and retain releases used by bind mounts.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -66,6 +68,10 @@ COMMIT_SUBJECT="$(git log -1 --format=%s "$REF")"
 
 BUILD_SERVICES=(migrate app worker)
 UP_SERVICES=(app worker)
+if git cat-file -e "${REF}:services/lastfm/Dockerfile" 2>/dev/null; then
+  BUILD_SERVICES+=(lastfm)
+  UP_SERVICES+=(lastfm)
+fi
 if [[ "$WITH_CADDY" == true ]]; then
   BUILD_SERVICES+=(caddy)
   UP_SERVICES+=(caddy)
@@ -83,42 +89,55 @@ fi
 deploy_with_ip() {
   local server_ip="${MBG_SERVER_IP:?MBG_SERVER_IP not set}"
   local ssh_opts=(-i "$SSH_KEY" -o BatchMode=yes -o ConnectTimeout=10)
+  local remote="${SSH_USER}@${server_ip}"
+  local release command
 
-  if [[ "$SKIP_BACKUP" == false ]]; then
-    echo "==> 1/5 Taking pre-deploy encrypted snapshot on VPS..."
-    ssh "${ssh_opts[@]}" "${SSH_USER}@${server_ip}" \
-      "cd ${REMOTE_DIR} && docker compose -f compose.prod.yaml --env-file .env.production exec -T worker node --conditions=react-server --import tsx scripts/backup.ts"
-  else
-    echo "==> 1/5 Skipping pre-deploy backup (--skip-backup)."
-  fi
+  echo "==> 1/5 Staging ${COMMIT_SHA} in a clean release directory..."
+  release="$(ssh "${ssh_opts[@]}" "$remote" \
+    "mkdir -p ${REMOTE_DIR}/releases && mktemp -d ${REMOTE_DIR}/releases/${COMMIT_SHA}.XXXXXX")"
+  [[ "$release" == "${REMOTE_DIR}/releases/${COMMIT_SHA}."* && "$release" =~ ^[a-zA-Z0-9/._-]+$ ]]
+  git archive --format=tar "$REF" | ssh "${ssh_opts[@]}" "$remote" \
+    "tar -xf - -C '${release}' && ln -s '${REMOTE_DIR}/secrets' '${release}/secrets'"
 
-  echo "==> 2/5 Syncing ${COMMIT_SHA} to ${REMOTE_DIR}..."
-  git archive --format=tar "$REF" | ssh "${ssh_opts[@]}" "${SSH_USER}@${server_ip}" "tar -xf - -C ${REMOTE_DIR}"
+  printf -v command 'bash -s -- %q %q %q %q %q' "$REMOTE_DIR" "$release" "$SKIP_BACKUP" "${BUILD_SERVICES[*]}" "${UP_SERVICES[*]}"
+  ssh "${ssh_opts[@]}" "$remote" "$command" <<'REMOTE'
+set -euo pipefail
+root="$1"
+release="$2"
+skip_backup="$3"
+read -ra build_services <<< "$4"
+read -ra up_services <<< "$5"
+exec 9>"$root/deploy.lock"
+flock 9
 
-  echo "==> 3/5 Building images (${BUILD_SERVICES[*]})..."
-  ssh "${ssh_opts[@]}" "${SSH_USER}@${server_ip}" \
-    "cd ${REMOTE_DIR} && docker compose -f compose.prod.yaml --env-file .env.production build ${BUILD_SERVICES[*]}"
+compose=(docker compose --project-name may-be-gay --env-file "$root/.env.production")
+active="$root"
+if [[ -f "$root/current/compose.prod.yaml" ]]; then
+  active="$(readlink -f "$root/current")"
+fi
+if [[ "$skip_backup" == false ]]; then
+  echo "==> 2/5 Taking pre-deploy encrypted snapshot on VPS..."
+  "${compose[@]}" -f "$active/compose.prod.yaml" exec -T worker node --conditions=react-server --import tsx scripts/backup.ts
+else
+  echo "==> 2/5 Skipping pre-deploy backup (--skip-backup)."
+fi
 
-  echo "==> 4/5 Running database migrations and waiting for services..."
-  local compose="docker compose -f compose.prod.yaml --env-file .env.production"
-  if ! ssh "${ssh_opts[@]}" "${SSH_USER}@${server_ip}" "cd ${REMOTE_DIR} && ${compose} run -T --rm migrate"; then
-    echo "Error: database migration failed." >&2
-    return 1
-  fi
-  if ! ssh "${ssh_opts[@]}" "${SSH_USER}@${server_ip}" \
-    "cd ${REMOTE_DIR} && ${compose} up -d --no-build --remove-orphans --wait --wait-timeout 120 ${UP_SERVICES[*]}"; then
-    echo "Error: deployment services did not become ready." >&2
-    ssh "${ssh_opts[@]}" "${SSH_USER}@${server_ip}" "cd ${REMOTE_DIR} && ${compose} ps -a" || true
-    return 1
-  fi
+echo "==> 3/5 Building images from the staged release..."
+compose+=(-f "$release/compose.prod.yaml")
+"${compose[@]}" build "${build_services[@]}"
 
-  echo "==> 5/5 Verifying health..."
-  if ! ssh "${ssh_opts[@]}" "${SSH_USER}@${server_ip}" \
-    "cd ${REMOTE_DIR} && ${compose} exec -T worker node --conditions=react-server --import tsx scripts/check-operations.ts"; then
-    echo "Error: worker operations check failed." >&2
-    return 1
-  fi
+echo "==> 4/5 Running database migrations and waiting for services..."
+"${compose[@]}" run -T --rm migrate
+if ! "${compose[@]}" up -d --no-build --remove-orphans --wait --wait-timeout 120 "${up_services[@]}"; then
+  "${compose[@]}" ps -a || true
+  exit 1
+fi
+ln -s "$release" "$release/.active-release"
+mv -Tf "$release/.active-release" "$root/current"
 
+echo "==> 5/5 Verifying health..."
+"${compose[@]}" exec -T worker node --conditions=react-server --import tsx scripts/check-operations.ts
+REMOTE
   local health_code
   if ! health_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://app.may-be.gay/api/health)" || [[ "$health_code" != 200 ]]; then
     echo "Error: public health check failed (HTTP ${health_code:-unavailable})." >&2

@@ -87,7 +87,7 @@ describe("request boundary and security headers", () => {
 
   it("allowlists only embed endpoints on public profiles and app pages", async () => {
     vi.stubEnv("SITE_DOMAIN", "may-be.gay");
-    const frameSources = "https://lastfm-embed.vercel.app/api/currently-playing https://open.spotify.com/embed/";
+    const frameSources = "https://open.spotify.com/embed/";
     for (const [host, path, expected] of [
       ["alex.may-be.gay", "/", `frame-src ${frameSources}`],
       ["app.may-be.gay", "/editor", `frame-src ${frameSources}`],
@@ -97,6 +97,19 @@ describe("request boundary and security headers", () => {
     ] as const) {
       const result = await proxy(request(host, path));
       expect(result.headers.get("content-security-policy")?.split("; ").find(part => part.startsWith("frame-src"))).toBe(expected);
+      expect(result.headers.get("content-security-policy")?.includes("https://lastfm.freetls.fastly.net/i/u/")).toBe(Boolean(expected));
+      expect(result.headers.get("content-security-policy")?.includes("https://lastfm-img.freetls.fastly.net/i/u/")).toBe(Boolean(expected));
+    }
+  });
+
+  it("rejects direct listening activity requests on every site host", async () => {
+    vi.stubEnv("SITE_DOMAIN", "may-be.gay");
+    for (const host of ["may-be.gay", "app.may-be.gay", "alex.may-be.gay", "media.may-be.gay"]) {
+      for (const method of ["GET", "HEAD", "POST"]) {
+        const result = await proxy(request(host, "/api/now-playing?user=petra1999", {}, method));
+        expect(result.status).toBe(404);
+        expect(result.headers.get("cache-control")).toContain("no-store");
+      }
     }
   });
 

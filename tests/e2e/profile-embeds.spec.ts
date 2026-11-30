@@ -2,27 +2,24 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { account, app, editorSection, expect, publish, saved, state, test } from "./helpers";
 
 const lastFm = {
-  title: "Recently played",
+  title: "last.fm",
   url: "https://www.last.fm/es/user/Petra1999",
-  frame: "https://lastfm-embed.vercel.app/api/currently-playing?user=Petra1999&showTitle=false&bgColor=%23181026&textColor=%23f2eee5&urlColor=%23f2eee5&theme=may-be-gay-181026-f2eee5",
-  provider: "Last.fm",
 };
 const spotify = { title: "Favourite track", url: "https://open.spotify.com/intl-de/track/7GhIk7Il098yCjg4BQjzvb?si=share-id", frame: "https://open.spotify.com/embed/track/7GhIk7Il098yCjg4BQjzvb", provider: "Spotify", loadName: "Load Spotify embed" };
-const updatedLastFmFrame = lastFm.frame.replaceAll("181026", "301846");
-const lastFmFrameSelector = `iframe[title="${lastFm.title} (${lastFm.provider})"]`;
 const spotifyFrameSelector = `iframe[title="${spotify.title} (${spotify.provider})"]`;
+const artwork = "https://lastfm.freetls.fastly.net/i/u/300x300/abcd.png";
+const nowPlaying = { title: "Last.fm fixture", artist: "Example artist", album: "", url: "https://www.last.fm/music/Artist/_/Track", artworkUrl: artwork, loved: false };
 
-test("saves and publishes ordered sandboxed embeds in Stacked and Split layouts", async ({ page, context, expectedErrors }) => {
+test("saves and publishes ordered Last.fm and Spotify embeds in Stacked and Split layouts", async ({ page, context, expectedErrors }) => {
   expectedErrors.push(/^Console: Failed to load resource: the server responded with a status of 404.*\[https:\/\/app\.may-be\.localhost\/api\/profile\]$/);
-  const requests: string[] = [];
-  for (const embed of [lastFm, spotify]) {
-    const frameMatch = embed === lastFm ? "https://lastfm-embed.vercel.app/api/currently-playing?*" : embed.frame;
-    await context.route(frameMatch, async route => {
-      expect(await route.request().headerValue("referer")).toBeNull();
-      requests.push(route.request().url());
-      await route.fulfill({ contentType: "text/html", body: `<p>${embed.provider} fixture</p>` });
-    });
-  }
+  await context.route(artwork, route => route.fulfill({
+    contentType: "image/png",
+    body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jKM0AAAAASUVORK5CYII=", "base64"),
+  }));
+  await context.route(spotify.frame, async route => {
+    expect(await route.request().headerValue("referer")).toBeNull();
+    await route.fulfill({ contentType: "text/html", body: "<p>Spotify fixture</p>" });
+  });
   const owner = await account(page, `review-embeds-${randomBytes(3).toString("hex")}`);
   const initial = await state(context);
   const links = Array.from({ length: 5 }, (_, index) => ({
@@ -42,7 +39,6 @@ test("saves and publishes ordered sandboxed embeds in Stacked and Split layouts"
   for (const [index, embed] of [lastFm, spotify].entries()) {
     await page.getByRole("button", { name: "Add embed", exact: true }).click();
     const fields = page.getByRole("group", { name: `Embed ${index + 1}`, exact: true });
-    await fields.getByLabel("Title", { exact: true }).fill(embed.title);
     const url = fields.getByLabel("Embed URL");
     await url.fill("https://example.com/unsupported");
     await expect(url).toHaveAttribute("aria-invalid", "true");
@@ -52,25 +48,38 @@ test("saves and publishes ordered sandboxed embeds in Stacked and Split layouts"
       await url.pressSequentially("Petra1999");
     } else {
       await url.fill(embed.url);
+      await fields.getByLabel("Title", { exact: true }).fill(embed.title);
     }
     await saved(page);
   }
-  await expect(live.frameLocator(lastFmFrameSelector).getByText("Last.fm fixture")).toBeVisible();
-  expect(requests).toEqual([lastFm.frame]);
+  await live.getByRole("heading", { name: lastFm.title }).scrollIntoViewIfNeeded();
+  await expect(live.getByRole("link", { name: nowPlaying.title })).toBeVisible();
+  await expect(live.locator(`img[src="${artwork}"]`)).toBeVisible();
+  const recentTracks = live.getByRole("link", { name: /^Previous track/ });
+  await expect(recentTracks).toHaveCount(0);
+  await page.getByLabel("Show album artwork").uncheck();
+  const showRecent = page.getByLabel("Show last 3 played tracks");
+  await showRecent.check();
+  await expect(live.locator(`img[src="${artwork}"]`)).toHaveCount(0);
+  await expect(recentTracks).toHaveCount(3);
+  await showRecent.uncheck();
+  await expect(recentTracks).toHaveCount(0);
+  await expect(live.getByRole("link", { name: nowPlaying.title })).toBeVisible();
+  await showRecent.check();
   await page.getByRole("group", { name: "Embed 2", exact: true }).getByRole("button", { name: "Move up" }).click();
   await saved(page);
   expect((await state(context)).document.embeds).toEqual([
     expect.objectContaining({ title: spotify.title, url: spotify.url }),
-    expect.objectContaining({ title: lastFm.title, url: lastFm.url }),
+    expect.objectContaining({ url: lastFm.url, lastFm: { artwork: false, historyCount: 3 } }),
   ]);
 
   await page.goto(`${app}/account`);
   await page.getByRole("link", { name: "Edit profile" }).click();
   await expect(page).toHaveURL(`${app}/editor`);
   await expect(live.getByRole("list", { name: "Profile embeds" }).getByRole("heading")).toHaveText([spotify.title, lastFm.title]);
-  await expect(live.frameLocator(lastFmFrameSelector).getByText("Last.fm fixture")).toBeVisible();
+  await live.getByRole("heading", { name: lastFm.title }).scrollIntoViewIfNeeded();
+  await expect(live.getByRole("link", { name: nowPlaying.title })).toBeVisible();
   await expect(live.locator(spotifyFrameSelector)).toHaveCount(0);
-  const requestsBeforePaletteEdit = requests.length;
 
   await editorSection(page, "Appearance");
   const surface = page.getByLabel("Pick surface colour", { exact: true });
@@ -78,13 +87,13 @@ test("saves and publishes ordered sandboxed embeds in Stacked and Split layouts"
     await surface.fill(`#3018${update.toString(16).padStart(2, "0")}`);
   }
   await surface.fill("#301846");
-  await expect(live.locator(lastFmFrameSelector)).toHaveAttribute("src", updatedLastFmFrame);
-  await expect.poll(() => requests.slice(requestsBeforePaletteEdit)).toEqual([updatedLastFmFrame]);
+  await expect(live.locator("li").filter({ has: live.getByRole("heading", { name: lastFm.title }) })).toHaveCSS("background-color", "rgb(48, 24, 70)");
   await saved(page);
 
   const preview = await context.newPage();
   await preview.goto(`${app}/preview`);
-  await expect(preview.frameLocator(lastFmFrameSelector).getByText("Last.fm fixture")).toBeVisible();
+  await preview.getByRole("heading", { name: lastFm.title }).scrollIntoViewIfNeeded();
+  await expect(preview.getByRole("link", { name: /^Previous track/ })).toHaveCount(3);
   await expect(preview.locator(spotifyFrameSelector)).toHaveCount(0);
   await preview.getByRole("button", { name: `${spotify.loadName}: ${spotify.title}` }).click();
   await expect(preview.frameLocator(spotifyFrameSelector).getByText("Spotify fixture")).toBeVisible();
@@ -94,8 +103,13 @@ test("saves and publishes ordered sandboxed embeds in Stacked and Split layouts"
   await publicProfile.setViewportSize({ width: 1050, height: 850 });
   const publicUrl = `https://${owner.username}.may-be.localhost`;
   await publicProfile.goto(publicUrl);
+  for (const origin of [app, "https://lifecycle-a.may-be.localhost", "https://may-be.localhost"]) {
+    const direct = await context.request.get(`${origin}/api/now-playing?user=petra1999`);
+    expect(direct.status()).toBe(404);
+    expect(await direct.text()).not.toContain(nowPlaying.title);
+  }
   const cards = publicProfile.getByRole("list", { name: "Profile embeds" });
-  const items = cards.getByRole("listitem");
+  const items = cards.locator(":scope > li");
   const profileHeader = publicProfile.locator("main header");
   const profileCard = profileHeader.locator("..");
   await expect(cards.getByRole("heading")).toHaveText([spotify.title, lastFm.title]);
@@ -109,23 +123,32 @@ test("saves and publishes ordered sandboxed embeds in Stacked and Split layouts"
   expect(second.x).toBe(stackedProfile.x);
   expect(second.width).toBe(stackedProfile.width);
   expect(second.y).toBeGreaterThan(first.y + first.height);
-  await expect(publicProfile.frameLocator(lastFmFrameSelector).getByText("Last.fm fixture")).toBeVisible();
+  await publicProfile.getByRole("heading", { name: lastFm.title }).scrollIntoViewIfNeeded();
+  await expect(publicProfile.getByRole("link", { name: nowPlaying.title })).toBeVisible();
+  await expect(publicProfile.getByRole("link", { name: /^Previous track/ })).toHaveCount(3);
+  const waveform = cards.locator('svg[aria-hidden="true"]');
+  await expect(waveform).toHaveCount(1);
+  await expect(waveform.locator("line")).toHaveCount(8);
+  await expect(waveform.locator("..")).toHaveText(nowPlaying.artist);
+  const firstBar = waveform.locator("line").first();
+  await publicProfile.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(firstBar).not.toHaveCSS("animation-name", "none", { timeout: 8_000 });
+  const initialTransform = await firstBar.evaluate(line => getComputedStyle(line).transform);
+  await expect.poll(() => firstBar.evaluate(line => getComputedStyle(line).transform)).not.toBe(initialTransform);
+  await publicProfile.emulateMedia({ reducedMotion: "reduce" });
+  await expect(firstBar).toHaveCSS("animation-name", "none");
   await expect(publicProfile.locator(spotifyFrameSelector)).toHaveCount(0);
   await publicProfile.getByRole("button", { name: `${spotify.loadName}: ${spotify.title}` }).click();
 
-  for (const embed of [spotify, lastFm]) {
-    const iframe = publicProfile.locator(`iframe[title="${embed.title} (${embed.provider})"]`);
-    await expect(iframe).toHaveAttribute("sandbox", "allow-scripts allow-same-origin");
-    await expect(iframe).toHaveAttribute("referrerpolicy", "no-referrer");
-    const content = iframe.contentFrame().getByText(`${embed.provider} fixture`);
-    await expect(content).toBeVisible();
-    expect(await content.evaluate(() => self.origin)).toBe(new URL(embed.frame).origin);
-  }
-  const lastFmFrame = publicProfile.locator(lastFmFrameSelector);
-  await expect(lastFmFrame).toHaveAttribute("src", updatedLastFmFrame);
-  await expect(cards.getByRole("link", { name: "Open on Last.fm" })).toHaveCSS("color", "rgb(242, 238, 229)");
-  await expect(lastFmFrame).toHaveCSS("background-color", "rgb(48, 24, 70)");
-  await expect(lastFmFrame).toHaveCSS("color-scheme", "light");
+  const iframe = publicProfile.locator(spotifyFrameSelector);
+  await expect(iframe).toHaveAttribute("sandbox", "allow-scripts allow-same-origin");
+  await expect(iframe).toHaveAttribute("referrerpolicy", "no-referrer");
+  const content = iframe.contentFrame().getByText("Spotify fixture");
+  await expect(content).toBeVisible();
+  expect(await content.evaluate(() => self.origin)).toBe(new URL(spotify.frame).origin);
+  const lastFmTitleLink = cards.getByRole("heading", { name: "last.fm" }).getByRole("link");
+  await expect(lastFmTitleLink).toHaveAttribute("href", "https://www.last.fm/user/Petra1999");
+  await expect(lastFmTitleLink).toHaveCSS("color", "rgb(242, 238, 229)");
 
   await editorSection(page, "Appearance");
   await page.getByLabel("Layout", { exact: true }).selectOption("split");

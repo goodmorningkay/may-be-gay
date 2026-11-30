@@ -6,6 +6,7 @@ import { getSiteDomain } from "@/domain/hosts";
 import { getSession, requireUser } from "@/server/auth/session";
 import { assertAppHost } from "@/server/http";
 import { getProfilePreview } from "@/server/profile-editor";
+import { readLastFmSnapshots } from "@/server/lastfm";
 import Link from "next/link";
 import profileStyles from "@/components/profile-view.module.css";
 import chrome from "@/components/site-chrome.module.css";
@@ -30,6 +31,7 @@ export default async function Preview() {
         <Link className={chrome.button} href="/editor">Return to editor</Link>
       </div>
     </aside>
-    <ProfileView document={profile.document} username={profile.username} siteDomain={getSiteDomain()} media={profile.media} />
+    <ProfileView document={profile.document} username={profile.username} siteDomain={getSiteDomain()} media={profile.media}
+      lastFmSnapshots={readLastFmSnapshots(profile.document.embeds)} />
   </div>;
 }

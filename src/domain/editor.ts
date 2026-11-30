@@ -150,11 +150,13 @@ export class EditorCoordinator {
     this.update({ saving: true });
     try {
       while (!this.disposed && this.snapshot.dirty && !Object.keys(this.snapshot.errors).length && !this.snapshot.conflict && !this.snapshot.problem) {
-        const valid = validateDraft(this.snapshot.local).document;
+        const submitted = this.snapshot.local;
+        const valid = validateDraft(submitted).document;
         if (!valid) break;
         const result = await this.transport.save(this.snapshot.server.editVersion, valid, this.snapshot.server.profileId);
         if (this.disposed) return;
-        this.accept(result, false);
+        // Accept server normalization only if no newer input arrived during the save.
+        this.accept(result, this.snapshot.local === submitted);
       }
     } catch (error) { await this.fail(error); }
     finally { this.update({ saving: false }); }

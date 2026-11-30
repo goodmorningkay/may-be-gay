@@ -14,14 +14,15 @@ export async function proxy(request: NextRequest) {
   const mediaOrigin = `https://media.${domain}`;
   // App pages share a policy because client navigation keeps the initial document's CSP.
   const profileFrames = host.kind === "app" || (host.kind === "profile" && request.nextUrl.pathname === "/");
-  // The inline editor preview uses a fixed srcdoc. Network frames can only use provider endpoints.
+  // The inline editor preview uses a fixed srcdoc. Network frames can only load Spotify.
+  const lastFmArtwork = profileFrames ? " https://lastfm-img.freetls.fastly.net/i/u/ https://lastfm.freetls.fastly.net/i/u/" : "";
   // The homepage's username form redirects from the apex to signup.
   const signupTarget = host.kind === "apex" && request.nextUrl.pathname === "/" ? ` https://app.${domain}/sign-up` : "";
   const csp = [
     "default-src 'none'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' ${mediaOrigin}`,
+    `img-src 'self' ${mediaOrigin}${lastFmArtwork}`,
     `media-src 'self' ${mediaOrigin}`,
     "font-src 'self'",
     ...(profileFrames ? [`frame-src ${profileEmbedFrameSources.join(" ")}`] : []),

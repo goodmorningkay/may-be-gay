@@ -23,7 +23,7 @@ async function main() { try {
   await mkdir(".next/standalone/.next", { recursive: true });
   await cp(".next/static", ".next/standalone/.next/static", { recursive: true });
   await run("docker", [...base, "build", "app"]);
-  await run("docker", [...base, "up", "-d", "--wait", "db", "caddy"]);
+  await run("docker", [...base, "up", "-d", "--wait", "db", "caddy", "lastfm"]);
   await run("docker", [...base, "run", "--rm", "--no-deps", "app", "node", "--import", "tsx", "scripts/migrate.ts"]);
   await run("docker", [...base, "up", "-d", "--wait", "app"]);
   const args = process.argv.slice(2);

@@ -14,7 +14,7 @@ describe("profile embeds", () => {
 
   it("builds frame and outbound URLs from supported resource identifiers", () => {
     expect(resolveProfileEmbed(lastFm.url)).toMatchObject({
-      src: "https://lastfm-embed.vercel.app/api/currently-playing?user=Petra1999&showTitle=false",
+      username: "petra1999",
       href: lastFm.url,
     });
     expect(resolveProfileEmbed(spotify.url)).toMatchObject({
@@ -23,16 +23,20 @@ describe("profile embeds", () => {
     });
   });
 
-  it("uses the profile text color throughout Last.fm and keys the provider cache by the rendered colors", () => {
+  it("requires a custom title only for Spotify", () => {
+    const withBlankTitle = (embed: typeof lastFm) => ({ ...defaultProfileDocument, embeds: [{ ...embed, title: "" }] });
+    expect(profileDocumentSchema.safeParse(withBlankTitle(lastFm)).success).toBe(true);
+    expect(profileDocumentSchema.safeParse(withBlankTitle(spotify)).success).toBe(false);
+  });
+
+  it("uses the profile text color for Last.fm without changing the listening account", () => {
     const theme = { ...defaultProfileDocument.theme, preset: "midnight" as const };
-    const preset = new URL(resolveProfileEmbed(lastFm.url, getThemeColors(theme))!.src).searchParams;
-    expect(Object.fromEntries(preset)).toMatchObject({ bgColor: "#232a38", textColor: "#f2eee5", urlColor: "#f2eee5" });
+    expect(resolveProfileEmbed(lastFm.url, getThemeColors(theme))).toMatchObject({ username: "petra1999", textColor: "#f2eee5" });
 
     const customColors = { surface: "#181026", ink: "#F6ECFF", accent: "#333333" };
-    const custom = new URL(resolveProfileEmbed(lastFm.url, getThemeColors({ ...theme, colors: customColors }))!.src).searchParams;
-    expect(Object.fromEntries(custom)).toMatchObject({ bgColor: "#181026", textColor: "#F6ECFF", urlColor: "#F6ECFF" });
-    expect(custom.get("theme")).toBe("may-be-gay-181026-f6ecff");
-    expect(custom.get("theme")).not.toBe(preset.get("theme"));
+    expect(resolveProfileEmbed(lastFm.url, getThemeColors({ ...theme, colors: customColors }))).toMatchObject({
+      username: "petra1999", textColor: "#F6ECFF",
+    });
     expect(resolveProfileEmbed(spotify.url, customColors)).toEqual(resolveProfileEmbed(spotify.url));
   });
 
@@ -42,8 +46,6 @@ describe("profile embeds", () => {
     { surface: "#777777", ink: "#777777", fallback: "#000000" },
   ])("keeps Last.fm readable when $ink on $surface is too faint", ({ surface, ink, fallback }) => {
     const source = resolveProfileEmbed(lastFm.url, { surface, ink });
-    const params = new URL(source!.src).searchParams;
-    expect(Object.fromEntries(params)).toMatchObject({ bgColor: surface, textColor: fallback, urlColor: fallback });
     expect(source).toMatchObject({ textColor: fallback });
     expect(contrastRatio(fallback, surface)).toBeGreaterThanOrEqual(4.5);
   });
@@ -86,6 +88,7 @@ describe("profile embeds", () => {
   it("rejects raw markup fields, case-equivalent IDs and oversized lists", () => {
     for (const embeds of [
       [{ ...lastFm, srcDoc: "<p>Custom markup</p>" }],
+      [{ ...lastFm, lastFm: { historyCount: 6 } }],
       [lastFm, { ...spotify, id: lastFm.id.toUpperCase() }],
       Array.from({ length: maxProfileEmbeds + 1 }, () => ({ ...lastFm, id: crypto.randomUUID() })),
     ]) {
