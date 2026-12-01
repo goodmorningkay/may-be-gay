@@ -74,9 +74,11 @@ services:
 
     migrate:
         logging: *bounded-logs
+        image: ${MBG_IMAGE_PREFIX:-ghcr.io/goodmorningkay/may-be-gay}-worker:${IMAGE_TAG:-latest}
         build:
             context: .
-            target: migrator
+            target: worker
+        command: [npm, run, db:migrate]
         environment:
             MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?MIGRATION_DATABASE_URL is required}
         depends_on:
@@ -89,6 +91,7 @@ services:
         logging: *bounded-logs
         mem_limit: 768m
         cpus: 1.0
+        image: ${MBG_IMAGE_PREFIX:-ghcr.io/goodmorningkay/may-be-gay}-app:${IMAGE_TAG:-latest}
         build:
             context: .
             target: runner
@@ -110,10 +113,12 @@ services:
             timeout: 5s
             retries: 12
             start_period: 20s
+            start_interval: 2s
         networks: [web, database, lastfm]
         restart: unless-stopped
 
     worker:
+        image: ${MBG_IMAGE_PREFIX:-ghcr.io/goodmorningkay/may-be-gay}-worker:${IMAGE_TAG:-latest}
         build:
             context: .
             target: worker
@@ -124,24 +129,17 @@ services:
             - service_state:/app/var/service:ro
             - recovery_work:/app/var/recovery
             - backup_data:/app/var/backups
-            - ./secrets/backup.key:/app/var/secrets/backup.key:ro
+            - ${DEPLOY_SECRETS_DIR:-./secrets}/backup.key:/app/var/secrets/backup.key:ro
         depends_on:
             migrate:
                 condition: service_completed_successfully
         healthcheck:
-            test:
-                [
-                    CMD,
-                    node,
-                    --conditions=react-server,
-                    --import,
-                    tsx,
-                    scripts/worker-health.ts,
-                ]
+            test: [CMD, node, scripts/worker-health.mjs]
             interval: 15s
             timeout: 10s
             retries: 4
             start_period: 20s
+            start_interval: 2s
         mem_limit: 1536m
         cpus: 1.0
         stop_grace_period: 30s
@@ -152,9 +150,10 @@ services:
     lastfm:
         logging: *bounded-logs
         mem_limit: 128m
+        image: ${MBG_IMAGE_PREFIX:-ghcr.io/goodmorningkay/may-be-gay}-lastfm:${IMAGE_TAG:-latest}
         build: ./services/lastfm
         env_file:
-            - path: ${LASTFM_ENV_FILE:-./secrets/lastfm.env}
+            - path: ${LASTFM_ENV_FILE:-${DEPLOY_SECRETS_DIR:-./secrets}/lastfm.env}
               required: false
         networks: [lastfm]
         restart: unless-stopped
@@ -162,6 +161,7 @@ services:
     caddy:
         logging: *bounded-logs
         mem_limit: 128m
+        image: ${MBG_IMAGE_PREFIX:-ghcr.io/goodmorningkay/may-be-gay}-caddy:${IMAGE_TAG:-latest}
         build:
             context: ./infra/caddy
             dockerfile: Dockerfile.prod
@@ -173,7 +173,7 @@ services:
             - '443:443'
             - '443:443/udp'
         volumes:
-            - ./infra/caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+            - ${CADDY_CONFIG_DIR:-./infra/caddy}/Caddyfile.prod:/etc/caddy/Caddyfile:ro
             - caddy_data:/data
             - caddy_config:/config
         depends_on:

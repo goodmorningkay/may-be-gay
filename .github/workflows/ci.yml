@@ -4,6 +4,10 @@ on:
     push:
     pull_request:
 
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
     contents: read
 
@@ -77,6 +81,22 @@ jobs:
                   docker compose config --quiet
                   docker compose -f compose.yaml -f compose.dev.yaml config --quiet
                   docker compose -f compose.yaml -f compose.tools.yaml config --quiet
+                  POSTGRES_PASSWORD=ci \
+                  MIGRATION_DATABASE_PASSWORD=ci \
+                  APP_DATABASE_PASSWORD=ci \
+                  BACKUP_DATABASE_URL=postgres://ci:ci@db:5432/may_be_gay \
+                  MAIL_FROM=noreply@may-be.localhost \
+                  SMTP_USER=ci \
+                  SMTP_PASS=ci \
+                  MEDIA_S3_ENDPOINT=https://s3.invalid \
+                  MEDIA_PRIVATE_BUCKET=ci-private \
+                  MEDIA_PUBLIC_BUCKET=ci-public \
+                  MEDIA_S3_ACCESS_KEY_ID=ci \
+                  MEDIA_S3_SECRET_ACCESS_KEY=ci \
+                  MEDIA_CLOUDFLARE_ZONE_ID=ci \
+                  MEDIA_CLOUDFLARE_PURGE_TOKEN=ci \
+                  CLOUDFLARE_DNS_API_TOKEN=ci \
+                  docker compose -f compose.prod.yaml config --quiet
 
     recovery:
         runs-on: ubuntu-24.04
@@ -158,3 +178,55 @@ jobs:
             - run: npm ci --no-fund --no-audit
             - name: Exercise Chromium, Firefox, WebKit and mobile over isolated HTTPS
               run: npm run test:e2e
+
+    publish:
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        needs: [verify, recovery, browsers]
+        runs-on: ubuntu-24.04
+        timeout-minutes: 25
+        permissions:
+            contents: read
+            packages: write
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - name: app
+                      context: .
+                      file: Dockerfile
+                      target: runner
+                    - name: worker
+                      context: .
+                      file: Dockerfile
+                      target: worker
+                    - name: lastfm
+                      context: ./services/lastfm
+                      file: services/lastfm/Dockerfile
+                      target: ''
+                    - name: caddy
+                      context: ./infra/caddy
+                      file: infra/caddy/Dockerfile.prod
+                      target: ''
+        steps:
+            - uses: actions/checkout@v4
+            - name: Compute lowercase image owner
+              id: meta
+              run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - uses: docker/build-push-action@v6
+              with:
+                  context: ${{ matrix.context }}
+                  file: ${{ matrix.file }}
+                  target: ${{ matrix.target }}
+                  push: true
+                  provenance: false
+                  tags: |
+                      ghcr.io/${{ steps.meta.outputs.owner }}/may-be-gay-${{ matrix.name }}:${{ github.sha }}
+                      ghcr.io/${{ steps.meta.outputs.owner }}/may-be-gay-${{ matrix.name }}:latest
+                  cache-from: type=gha,scope=${{ matrix.name }}
+                  cache-to: type=gha,mode=max,scope=${{ matrix.name }}
